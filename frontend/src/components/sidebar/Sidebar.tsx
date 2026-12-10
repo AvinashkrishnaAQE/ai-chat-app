@@ -60,7 +60,7 @@ const startNewConversation = useChatStore((s) => s.startNewConversation);
       }}
     >
       <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-        <Typography variant="subtitle1" fontWeight={700} color="text.primary">
+        <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
           CusT
         </Typography>
       </Box>
@@ -81,7 +81,7 @@ onClick={() => startNewConversation()}
           }}
         >
           <AddIcon fontSize="small" />
-          <Typography variant="body2" fontWeight={500}>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
             New chat
           </Typography>
         </Box>
@@ -168,7 +168,7 @@ onClick={() => startNewConversation()}
           justifyContent: "space-between",
         }}
       >
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
           <Avatar sx={{ width: 28, height: 28, fontSize: "0.8125rem", bgcolor: "primary.main" }}>
             {initial}
           </Avatar>

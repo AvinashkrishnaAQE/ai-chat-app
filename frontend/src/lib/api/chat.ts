@@ -33,8 +33,11 @@ export const chatApi = {
 
   listConversations: () => apiRequest("/chats").then((r) => handle<ConversationListItem[]>(r)),
 
-  createConversation: () =>
-    apiRequest("/chats", { method: "POST" }).then((r) => handle<ConversationListItem>(r)),
+  createConversation: (model?: string) =>
+    apiRequest("/chats", {
+      method: "POST",
+      body: JSON.stringify(model ? { model } : {}),
+    }).then((r) => handle<ConversationListItem>(r)),
 
   getConversation: (id: string) =>
     apiRequest(`/chats/${id}`).then((r) =>

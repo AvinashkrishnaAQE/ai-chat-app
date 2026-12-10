@@ -8,11 +8,13 @@ os.environ["OPENROUTER_API_KEY"] = settings.OPENROUTER_API_KEY
 # Curated subset — verify against https://openrouter.ai/models if any of these
 # 404, and swap the slug. This list is just data, not architecture.
 MODEL_CATALOG = [
-    {"id": "anthropic/claude-3.5-sonnet", "label": "Claude 3.5 Sonnet"},
-    {"id": "openai/gpt-4o", "label": "GPT-4o"},
-    {"id": "openai/gpt-4o-mini", "label": "GPT-4o Mini"},
-    {"id": "meta-llama/llama-3.1-70b-instruct", "label": "Llama 3.1 70B"},
-    {"id": "google/gemini-pro-1.5", "label": "Gemini 1.5 Pro"},
+    {"id": "openai/gpt-6-luna", "label": "openai/gpt-6-luna"},
+    # {"id": "anthropic/claude-3.5-sonnet", "label": "Claude 3.5 Sonnet"},
+    # {"id": "openai/gpt-4o", "label": "GPT-4o"},
+    # {"id": "openai/gpt-4o-mini", "label": "GPT-4o Mini"},
+    # {"id": "meta-llama/llama-3.1-70b-instruct", "label": "Llama 3.1 70B"},
+    # {"id": "google/gemini-pro-1.5", "label": "Gemini 1.5 Pro"},
+    # {"id": "meta/muse-ember-1.1:free", "label": "Muse Ember 1.1 (Free)"},
 ]
 
 DEFAULT_MODEL = MODEL_CATALOG[0]["id"]
@@ -30,17 +32,30 @@ class LLMError(Exception):
         self.message = message
 
 
+def build_llm_messages(
+    conversation_history: list[dict], system_prompt: str | None = None
+) -> list[dict]:
+    """Prepend the configured system prompt without mutating the caller's history."""
+    prompt = (settings.SYSTEM_PROMPT if system_prompt is None else system_prompt).strip()
+    if not prompt or (conversation_history and conversation_history[0].get("role") == "system"):
+        return list(conversation_history)
+    return [{"role": "system", "content": prompt}, *conversation_history]
+
+
 async def stream_completion(
-    model_id: str, conversation_history: list[dict]
+    model_id: str,
+    conversation_history: list[dict],
+    system_prompt: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     conversation_history: list of {"role": "user"|"assistant", "content": str},
     oldest first — the caller is responsible for trimming to a sane context window.
     """
+    messages = build_llm_messages(conversation_history, system_prompt=system_prompt)
     try:
         response = await litellm.acompletion(
             model=f"openrouter/{model_id}",
-            messages=conversation_history,
+            messages=messages,
             stream=True,
             max_tokens=2048,
         )

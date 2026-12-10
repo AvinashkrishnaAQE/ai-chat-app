@@ -5,6 +5,8 @@ import { useAuthStore } from "./useAuthStore";
 
 let activeSocket: ChatSocket | null = null;
 
+export const DEFAULT_MODEL_ID = "openai/gpt-6-luna";
+
 interface ChatState {
   conversations: ConversationListItem[];
   activeConversationId: string | null;
@@ -41,8 +43,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   connectionError: null,
   loadingConversations: false,
   loadingMessages: false,
-  availableModels: [],
-  selectedModel: "",
+  availableModels: [{ id: DEFAULT_MODEL_ID, label: DEFAULT_MODEL_ID }],
+  selectedModel: DEFAULT_MODEL_ID,
   modelsRequested: false,
   draftInput: "",
   pendingFirstMessage: null,
@@ -50,8 +52,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
   loadModels: async () => {
     if (get().modelsRequested) return;
     set({ modelsRequested: true });
-    const models = await chatApi.listModels();
-    set({ availableModels: models, selectedModel: get().selectedModel || models[0]?.id || "" });
+    try {
+      const models = await chatApi.listModels();
+      if (models.length > 0) {
+        const current = get().selectedModel;
+        const validCurrent = models.some((m) => m.id === current) ? current : models[0].id;
+        set({ availableModels: models, selectedModel: validCurrent });
+      }
+    } catch {
+      // Keep the default model visible if fetching the catalog fails
+    }
   },
 
   setSelectedModel: (modelId: string) => set({ selectedModel: modelId }),
@@ -68,10 +78,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   startNewConversation: async (firstMessage?: string) => {
-    const conversation = await chatApi.createConversation();
+    const selectedModel = get().selectedModel || undefined;
+    const conversation = await chatApi.createConversation(selectedModel);
     set((state) => ({
       conversations: [conversation, ...state.conversations],
       messagesByConversation: { ...state.messagesByConversation, [conversation.id]: [] },
+      selectedModel: state.selectedModel || conversation.model || "",
       pendingFirstMessage: firstMessage ?? null,
       draftInput: "",
     }));
@@ -93,10 +105,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set({ loadingMessages: true });
       try {
         const detail = await chatApi.getConversation(id);
-        set((state) => ({
-          messagesByConversation: { ...state.messagesByConversation, [id]: detail.messages },
-          selectedModel: detail.model || state.selectedModel,
-        }));
+        set((state) => {
+          const validDetailModel =
+            detail.model && state.availableModels.some((m) => m.id === detail.model)
+              ? detail.model
+              : null;
+          return {
+            messagesByConversation: { ...state.messagesByConversation, [id]: detail.messages },
+            selectedModel: validDetailModel ?? state.selectedModel,
+          };
+        });
       } finally {
         set({ loadingMessages: false });
       }
@@ -120,7 +138,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
             conversations: state.conversations
               .map((c) =>
                 c.id === id
-                  ? { ...c, title: conversation_title, updated_at: assistant_message.created_at }
+                  ? {
+                      ...c,
+                      title: conversation_title,
+                      model: assistant_message.model ?? c.model,
+                      updated_at: assistant_message.created_at,
+                    }
                   : c
               )
               .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()),

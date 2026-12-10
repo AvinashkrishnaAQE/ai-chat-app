@@ -68,7 +68,7 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
                 continue
 
             content = data["content"].strip()
-            model_id = data.get("model", DEFAULT_MODEL)
+            model_id = data.get("model") or DEFAULT_MODEL
             if not is_valid_model(model_id):
                 await websocket.send_json({"type": "error", "detail": f"Unknown model: {model_id}"})
                 continue

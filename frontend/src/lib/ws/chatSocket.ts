@@ -1,4 +1,5 @@
 import type { Message } from "@/lib/api/chat";
+import { requireEnvUrl } from "@/lib/env";
 
 export type SocketStatus = "idle" | "connecting" | "open" | "reconnecting" | "closed" | "error";
 
@@ -9,7 +10,7 @@ interface ChatSocketCallbacks {
   onStatusChange: (status: SocketStatus) => void;
 }
 
-const WS_BASE = process.env.NEXT_PUBLIC_WS_BASE_URL ?? "ws://localhost:7171/api/v1";
+const WS_BASE = requireEnvUrl("NEXT_PUBLIC_WS_BASE_URL", process.env.NEXT_PUBLIC_WS_BASE_URL);
 const MAX_RECONNECT_ATTEMPTS = 5;
 const FLUSH_INTERVAL_MS = 50; // caps UI updates to ~20/sec regardless of token arrival rate
 
@@ -19,6 +20,7 @@ export class ChatSocket {
   private manuallyClosed = false;
   private tokenBuffer = "";
   private flushTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private conversationId: string,
@@ -90,6 +92,7 @@ export class ChatSocket {
   }
 
   private attemptReconnect() {
+    if (this.manuallyClosed) return;
     if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
       this.callbacks.onStatusChange("error");
       this.callbacks.onError("Unable to reconnect. Please reload the page.");
@@ -97,7 +100,12 @@ export class ChatSocket {
     }
     this.reconnectAttempts += 1;
     const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 10000);
-    setTimeout(() => this.connect(), delay);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.manuallyClosed) {
+        this.connect();
+      }
+    }, delay);
   }
 
   sendMessage(content: string, model: string) {
@@ -109,6 +117,10 @@ export class ChatSocket {
   close() {
     this.manuallyClosed = true;
     this.stopFlushTimer();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.ws?.close();
   }
 }

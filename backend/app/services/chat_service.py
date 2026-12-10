@@ -20,8 +20,8 @@ def list_conversations(db: Session, user_id) -> list[Conversation]:
     return list(db.scalars(stmt))
 
 
-def create_conversation(db: Session, user_id) -> Conversation:
-    conversation = Conversation(user_id=user_id)
+def create_conversation(db: Session, user_id, model: str | None = None) -> Conversation:
+    conversation = Conversation(user_id=user_id, model=model)
     db.add(conversation)
     db.commit()
     db.refresh(conversation)

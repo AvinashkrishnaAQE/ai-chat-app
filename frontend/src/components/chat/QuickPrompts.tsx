@@ -18,7 +18,7 @@ export default function QuickPrompts() {
   const setDraftInput = useChatStore((s) => s.setDraftInput);
 
   return (
-    <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center" sx={{ mt: 3 }}>
+    <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", justifyContent: "center", mt: 3 }}>
       {PROMPTS.map((p) => (
         <Chip
           key={p.label}

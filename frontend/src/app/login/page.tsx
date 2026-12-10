@@ -32,7 +32,7 @@ export default function LoginPage() {
 
   return (
     <Box sx={{ maxWidth: 380, mx: "auto", mt: 12, px: 2 }}>
-      <Typography variant="h5" fontWeight={600} mb={3}>
+      <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
         Log in
       </Typography>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

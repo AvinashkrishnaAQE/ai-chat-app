@@ -28,7 +28,7 @@ export default function ChatWindow() {
           px: 2,
         }}
       >
-        <Typography variant="h4" fontWeight={500} color="text.primary" sx={{ mb: 4 }}>
+        <Typography variant="h4" color="text.primary" sx={{ fontWeight: 500, mb: 4 }}>
           What can I help with?
         </Typography>
         <Box sx={{ width: "100%", maxWidth: 760 }}>

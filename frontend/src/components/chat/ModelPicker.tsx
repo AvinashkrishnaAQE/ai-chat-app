@@ -1,38 +1,50 @@
 "use client";
 
-import { useEffect, useState, MouseEvent } from "react";
-import { Button, Menu, MenuItem, ListItemText } from "@mui/material";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import { useChatStore } from "@/store/useChatStore";
+import { useEffect /*, useState, MouseEvent */ } from "react";
+import { Typography /*, Button, Menu, MenuItem, ListItemText */ } from "@mui/material";
+// import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import { DEFAULT_MODEL_ID, useChatStore } from "@/store/useChatStore";
 
 export default function ModelPicker() {
   const availableModels = useChatStore((s) => s.availableModels);
   const selectedModel = useChatStore((s) => s.selectedModel);
-  const setSelectedModel = useChatStore((s) => s.setSelectedModel);
+  // const setSelectedModel = useChatStore((s) => s.setSelectedModel);
   const loadModels = useChatStore((s) => s.loadModels);
-  const isStreaming = useChatStore((s) => s.isStreaming);
+  // const isStreaming = useChatStore((s) => s.isStreaming);
 
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const open = Boolean(anchorEl);
+  // const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  // const open = Boolean(anchorEl);
 
   useEffect(() => {
     loadModels();
   }, [loadModels]);
 
-  if (availableModels.length === 0) return null;
-
   const currentLabel =
-    availableModels.find((m) => m.id === selectedModel)?.label ?? availableModels[0].label;
+    availableModels.find((m) => m.id === selectedModel)?.label ??
+    availableModels[0]?.label ??
+    DEFAULT_MODEL_ID;
 
-  const handleOpen = (e: MouseEvent<HTMLElement>) => setAnchorEl(e.currentTarget);
-  const handleClose = () => setAnchorEl(null);
-  const handleSelect = (modelId: string) => {
-    setSelectedModel(modelId);
-    handleClose();
-  };
+  // const handleOpen = (e: MouseEvent<HTMLElement>) => setAnchorEl(e.currentTarget);
+  // const handleClose = () => setAnchorEl(null);
+  // const handleSelect = (modelId: string) => {
+  //   setSelectedModel(modelId);
+  //   handleClose();
+  // };
 
   return (
     <>
+      <Typography
+        sx={{
+          color: "text.secondary",
+          fontSize: "0.8125rem",
+          fontWeight: 500,
+          px: 1,
+          userSelect: "none",
+        }}
+      >
+        {currentLabel}
+      </Typography>
+      {/* Model selection dropdown commented out while a single default model is active
       <Button
         onClick={handleOpen}
         disabled={isStreaming}
@@ -61,6 +73,7 @@ export default function ModelPicker() {
           </MenuItem>
         ))}
       </Menu>
+      */}
     </>
   );
 }

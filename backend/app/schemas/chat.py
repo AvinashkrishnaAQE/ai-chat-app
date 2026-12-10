@@ -34,3 +34,7 @@ class ConversationDetail(BaseModel):
 class ModelInfo(BaseModel):
     id: str
     label: str
+
+
+class ConversationCreate(BaseModel):
+    model: str | None = None
