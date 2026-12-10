@@ -313,7 +313,7 @@ const SyntraCoreObject = ({ palette, ...props }: SVGProps<SVGSVGElement> & { pal
   const [logoX, logoY] = [CX, CAP.top]
 
   return (
-    <svg viewBox='0 0 1000 1000' role='img' aria-label='The syntra core' {...props}>
+    <svg viewBox='0 0 1000 1000' role='img' aria-label='The MaDMinD core' {...props}>
       <CoreDefs palette={palette} />
 
       <SlabBody slab={BASE} palette={palette} />
@@ -1306,7 +1306,7 @@ type StageCardsProps = {
 
 const StageCards = ({ progress, open, hovered, onHover }: StageCardsProps) => (
   <ul
-    aria-label='How syntra works'
+    aria-label='How MaDMinD works'
     aria-hidden={!open}
     className='pointer-events-none absolute inset-0 m-0 hidden list-none p-0 text-[clamp(10px,1.7cqw,15px)] md:block'
   >
@@ -1445,7 +1445,7 @@ const StageList = ({ reduce }: { reduce: boolean }) => (
     initial={reduce ? false : { opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.9, delay: 0.5, ease: EASE }}
-    aria-label='How syntra works'
+    aria-label='How MaDMinD works'
     className='m-0 grid list-none grid-cols-1 gap-2.5 p-0 text-[13px] sm:grid-cols-2 md:hidden'
   >
     {STAGES.map((stage, i) => (
@@ -1644,7 +1644,7 @@ const CoreVisual = ({ palette, open, setOpen }: CoreVisualProps) => {
           <button
             type='button'
             aria-expanded={open}
-            aria-label='Show how syntra works inside'
+            aria-label='Show how MaDMinD works inside'
             onPointerDown={handleCorePointerDown}
             onPointerEnter={handleCorePointerEnter}
             onClick={handleCoreClick}
@@ -1823,9 +1823,9 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
             aria-label='Primary'
             className='n3-frame mx-auto flex h-18 max-w-360 items-center justify-between lg:h-24'
           >
-            <a href='#top' aria-label='syntra home' className='text-(color:--color-n3-ink) group flex items-center gap-2.5'>
+            <a href='#top' aria-label='MaDMinD home' className='text-(color:--color-n3-ink) group flex items-center gap-2.5'>
               <SyntraMark className='size-9 transition-transform duration-500 ease-out group-hover:rotate-45' />
-              <span className='text-[26px] font-medium tracking-[-0.04em]'>syntra</span>
+              <span className='text-[26px] font-medium tracking-[-0.04em]'>MaDMinD</span>
             </a>
 
             <ul className='hidden items-center gap-10 lg:flex'>

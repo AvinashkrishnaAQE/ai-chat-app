@@ -178,11 +178,11 @@ export default function LoginPage() {
             >
               <Link
                 href="/"
-                aria-label="syntra home"
+                aria-label="MaDMinD home"
                 className="text-(color:--color-n3-ink) group flex items-center gap-2.5"
               >
                 <SyntraMark className="size-9 transition-transform duration-500 ease-out group-hover:rotate-45" />
-                <span className="text-[26px] font-medium tracking-[-0.04em]">syntra</span>
+                <span className="text-[26px] font-medium tracking-[-0.04em]">MaDMinD</span>
               </Link>
 
               <div className="flex items-center gap-2.5 sm:gap-3.5">
