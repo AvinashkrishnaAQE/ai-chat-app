@@ -22,7 +22,7 @@ export default function LoginPage() {
     try {
       const data = await loginRequest(email, password);
       setAuth(data.user, data.access_token);
-      router.push("/");
+      router.push("/chat");
     } catch (err: any) {
       setError(err.message);
     } finally {

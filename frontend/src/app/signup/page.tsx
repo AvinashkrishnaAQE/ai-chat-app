@@ -23,7 +23,7 @@ export default function SignupPage() {
     try {
       const data = await registerRequest(email, password, fullName || undefined);
       setAuth(data.user, data.access_token);
-      router.push("/");
+      router.push("/chat");
     } catch (err: any) {
       setError(err.message);
     } finally {

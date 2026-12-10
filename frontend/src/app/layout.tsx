@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
+import { Onest } from "next/font/google";
+import "./globals.css";
 import ThemeRegistry from "@/theme/ThemeRegistry";
 import AuthProvider from "@/components/auth/AuthProvider";
 
+const onest = Onest({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-onest",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "AI Chat App",
-  description: "ChatGPT-style conversational interface",
+  title: "CusT — Intelligent AI Workflow & Chat",
+  description: "Connect models, automate workflows, and chat in one intelligent workspace.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={onest.variable}>
       <body style={{ margin: 0 }}>
         <ThemeRegistry>
           <AuthProvider>{children}</AuthProvider>

@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import ChatWindow from "@/components/chat/ChatWindow";
 import { useChatStore } from "@/store/useChatStore";
 
-export default function HomePage() {
+export default function ChatPage() {
   const pathname = usePathname();
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
   const selectConversation = useChatStore((s) => s.selectConversation);
 
   useEffect(() => {
-    if (pathname === "/") {
+    if (pathname === "/chat") {
       clearActiveConversation();
       return;
     }

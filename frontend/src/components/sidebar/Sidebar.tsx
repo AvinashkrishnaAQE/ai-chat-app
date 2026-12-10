@@ -43,7 +43,7 @@ export default function Sidebar() {
     const wasActive = id === activeConversationId;
     await deleteConversation(id);
     if (wasActive) {
-      router.push("/");
+      router.push("/chat");
     }
   };
 
@@ -75,7 +75,7 @@ export default function Sidebar() {
 
       <Box sx={{ px: 1.5, pb: 1 }}>
         <Link
-          href="/"
+          href="/chat"
           onClick={() => clearActiveConversation()}
           style={{ textDecoration: "none", color: "inherit", display: "block" }}
         >
