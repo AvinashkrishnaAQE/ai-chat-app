@@ -14,6 +14,7 @@ interface ChatState {
   connectionError: string | null;
   loadingConversations: boolean;
   loadingMessages: boolean;
+  startingConversation: boolean;
   availableModels: ModelInfo[];
   selectedModel: string;
   modelsRequested: boolean;
@@ -23,7 +24,8 @@ interface ChatState {
   setSelectedModel: (modelId: string) => void;
   setDraftInput: (value: string) => void;
   loadConversations: () => Promise<void>;
-  startNewConversation: (firstMessage?: string) => Promise<void>;
+  clearActiveConversation: () => void;
+  startNewConversation: (firstMessage?: string) => Promise<string | null>;
   selectConversation: (id: string) => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
@@ -38,6 +40,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   connectionError: null,
   loadingConversations: false,
   loadingMessages: false,
+  startingConversation: false,
   availableModels: [{ id: DEFAULT_MODEL_ID, label: DEFAULT_MODEL_ID }],
   selectedModel: DEFAULT_MODEL_ID,
   modelsRequested: false,
@@ -71,20 +74,34 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  clearActiveConversation: () => {
+    activeStreamController?.abort();
+    activeStreamController = null;
+    set({
+      activeConversationId: null,
+      streamingContent: "",
+      isStreaming: false,
+      loadingMessages: false,
+      connectionError: null,
+    });
+  },
+
   startNewConversation: async (firstMessage?: string) => {
+    if (get().startingConversation) return null;
     activeStreamController?.abort();
     activeStreamController = null;
     const selectedModel = get().selectedModel || DEFAULT_MODEL_ID;
-    set({ connectionError: null });
+    set({ startingConversation: true, connectionError: null });
 
     let conversation: ConversationListItem;
     try {
       conversation = await chatApi.createConversation(selectedModel);
     } catch (err) {
       set({
+        startingConversation: false,
         connectionError: err instanceof Error ? err.message : "Failed to create conversation.",
       });
-      return;
+      return null;
     }
 
     set((state) => ({
@@ -97,12 +114,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       activeConversationId: conversation.id,
       streamingContent: "",
       isStreaming: false,
+      startingConversation: false,
       draftInput: firstMessage ? "" : state.draftInput,
     }));
 
     if (firstMessage) {
-      await get().sendMessage(firstMessage);
+      void get().sendMessage(firstMessage);
     }
+
+    return conversation.id;
   },
 
   selectConversation: async (id: string) => {
@@ -126,15 +146,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
               : null;
           return {
             messagesByConversation: { ...state.messagesByConversation, [id]: detail.messages },
-            selectedModel: validDetailModel ?? state.selectedModel,
+            selectedModel:
+              state.activeConversationId === id ? (validDetailModel ?? state.selectedModel) : state.selectedModel,
           };
         });
       } catch (err) {
-        set({
-          connectionError: err instanceof Error ? err.message : "Failed to load conversation.",
-        });
+        if (get().activeConversationId === id) {
+          set({
+            connectionError: err instanceof Error ? err.message : "Failed to load conversation.",
+          });
+        }
       } finally {
-        set({ loadingMessages: false });
+        if (get().activeConversationId === id) {
+          set({ loadingMessages: false });
+        }
       }
     }
   },

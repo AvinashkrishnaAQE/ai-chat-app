@@ -2,15 +2,14 @@
 
 import { Box } from "@mui/material";
 import Sidebar from "@/components/sidebar/Sidebar";
-import ChatWindow from "@/components/chat/ChatWindow";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 
-export default function Home() {
+export default function ChatLayout({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
       <Box sx={{ display: "flex" }}>
         <Sidebar />
-        <ChatWindow />
+        {children}
       </Box>
     </ProtectedRoute>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Box, IconButton, Stack, Typography, InputBase, Avatar } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
@@ -15,8 +16,7 @@ import ThemeToggle from "@/components/common/ThemeToggle";
 export default function Sidebar() {
   const conversations = useChatStore((s) => s.conversations);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
-const startNewConversation = useChatStore((s) => s.startNewConversation);
-  const selectConversation = useChatStore((s) => s.selectConversation);
+  const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
   const deleteConversation = useChatStore((s) => s.deleteConversation);
   const loadConversations = useChatStore((s) => s.loadConversations);
 
@@ -32,13 +32,19 @@ const startNewConversation = useChatStore((s) => s.startNewConversation);
 
   const handleLogout = async () => {
     await logoutRequest();
+    clearActiveConversation();
     clearAuth();
     router.push("/login");
   };
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
     e.stopPropagation();
-    deleteConversation(id);
+    const wasActive = id === activeConversationId;
+    await deleteConversation(id);
+    if (wasActive) {
+      router.push("/");
+    }
   };
 
   const filteredConversations = conversations.filter((c) =>
@@ -60,31 +66,38 @@ const startNewConversation = useChatStore((s) => s.startNewConversation);
       }}
     >
       <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-        <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
-          CusT
-        </Typography>
+        <Link href="/" style={{ textDecoration: "none" }}>
+          <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
+            CusT
+          </Typography>
+        </Link>
       </Box>
 
       <Box sx={{ px: 1.5, pb: 1 }}>
-        <Box
-onClick={() => startNewConversation()}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            px: 1,
-            py: 1,
-            borderRadius: 1,
-            cursor: "pointer",
-            color: "text.primary",
-            "&:hover": { bgcolor: "action.hover" },
-          }}
+        <Link
+          href="/"
+          onClick={() => clearActiveConversation()}
+          style={{ textDecoration: "none", color: "inherit", display: "block" }}
         >
-          <AddIcon fontSize="small" />
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            New chat
-          </Typography>
-        </Box>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              px: 1,
+              py: 1,
+              borderRadius: 1,
+              cursor: "pointer",
+              color: "text.primary",
+              "&:hover": { bgcolor: "action.hover" },
+            }}
+          >
+            <AddIcon fontSize="small" />
+            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+              New chat
+            </Typography>
+          </Box>
+        </Link>
 
         <Box
           sx={{
@@ -123,36 +136,40 @@ onClick={() => startNewConversation()}
           filteredConversations.map((c) => {
             const active = c.id === activeConversationId;
             return (
-              <Box
+              <Link
                 key={c.id}
-                onClick={() => selectConversation(c.id)}
-                sx={{
-                  px: 1.5,
-                  py: 1,
-                  borderRadius: 1,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  borderLeft: active ? "3px solid" : "3px solid transparent",
-                  borderLeftColor: active ? "primary.main" : "transparent",
-                  bgcolor: active ? "action.selected" : "transparent",
-                  "&:hover": { bgcolor: "action.hover" },
-                  "&:hover .delete-btn": { opacity: 1 },
-                }}
+                href={`/q/${c.id}`}
+                style={{ textDecoration: "none", color: "inherit", display: "block" }}
               >
-                <Typography variant="body2" noWrap color="text.primary" sx={{ flex: 1 }}>
-                  {c.title}
-                </Typography>
-                <IconButton
-                  className="delete-btn"
-                  size="small"
-                  onClick={(e) => handleDelete(e, c.id)}
-                  sx={{ opacity: 0, transition: "opacity 0.15s" }}
+                <Box
+                  sx={{
+                    px: 1.5,
+                    py: 1,
+                    borderRadius: 1,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderLeft: active ? "3px solid" : "3px solid transparent",
+                    borderLeftColor: active ? "primary.main" : "transparent",
+                    bgcolor: active ? "action.selected" : "transparent",
+                    "&:hover": { bgcolor: "action.hover" },
+                    "&:hover .delete-btn": { opacity: 1 },
+                  }}
                 >
-                  <DeleteOutlineOutlinedIcon fontSize="small" />
-                </IconButton>
-              </Box>
+                  <Typography variant="body2" noWrap color="text.primary" sx={{ flex: 1 }}>
+                    {c.title}
+                  </Typography>
+                  <IconButton
+                    className="delete-btn"
+                    size="small"
+                    onClick={(e) => handleDelete(e, c.id)}
+                    sx={{ opacity: 0, transition: "opacity 0.15s" }}
+                  >
+                    <DeleteOutlineOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              </Link>
             );
           })
         )}
