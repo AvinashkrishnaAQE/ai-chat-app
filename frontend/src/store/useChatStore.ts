@@ -27,7 +27,7 @@ interface ChatState {
   clearActiveConversation: () => void;
   startNewConversation: (firstMessage?: string) => Promise<string | null>;
   selectConversation: (id: string) => Promise<void>;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, options?: { skipOptimisticUserMsg?: boolean }) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
 }
 
@@ -90,36 +90,96 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (get().startingConversation) return null;
     activeStreamController?.abort();
     activeStreamController = null;
+
     const selectedModel = get().selectedModel || DEFAULT_MODEL_ID;
-    set({ startingConversation: true, connectionError: null });
+    const pendingKey = firstMessage ? `pending-${crypto.randomUUID()}` : null;
+
+    if (pendingKey && firstMessage) {
+      const optimisticUserMsg: Message = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: firstMessage,
+        model: null,
+        created_at: new Date().toISOString(),
+      };
+      set((state) => ({
+        startingConversation: true,
+        activeConversationId: pendingKey,
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [pendingKey]: [optimisticUserMsg],
+        },
+        streamingContent: "",
+        isStreaming: true,
+        connectionError: null,
+        draftInput: "",
+      }));
+    } else {
+      set({ startingConversation: true, connectionError: null });
+    }
 
     let conversation: ConversationListItem;
     try {
       conversation = await chatApi.createConversation(selectedModel);
     } catch (err) {
-      set({
-        startingConversation: false,
-        connectionError: err instanceof Error ? err.message : "Failed to create conversation.",
+      set((state) => {
+        const rest = { ...state.messagesByConversation };
+        if (pendingKey) {
+          delete rest[pendingKey];
+        }
+        const stillOnPending = pendingKey && state.activeConversationId === pendingKey;
+        return {
+          startingConversation: false,
+          messagesByConversation: rest,
+          activeConversationId: stillOnPending ? null : state.activeConversationId,
+          isStreaming: stillOnPending ? false : state.isStreaming,
+          streamingContent: stillOnPending ? "" : state.streamingContent,
+          draftInput: stillOnPending && firstMessage ? firstMessage : state.draftInput,
+          connectionError: err instanceof Error ? err.message : "Failed to create conversation.",
+        };
       });
       return null;
     }
 
-    set((state) => ({
-      conversations: [conversation, ...state.conversations],
-      messagesByConversation: { ...state.messagesByConversation, [conversation.id]: [] },
-      selectedModel:
-        state.availableModels.some((m) => m.id === conversation.model) && conversation.model
-          ? conversation.model
-          : state.selectedModel,
-      activeConversationId: conversation.id,
-      streamingContent: "",
-      isStreaming: false,
-      startingConversation: false,
-      draftInput: firstMessage ? "" : state.draftInput,
-    }));
+    if (pendingKey && get().activeConversationId !== pendingKey) {
+      set((state) => {
+        const rest = { ...state.messagesByConversation };
+        delete rest[pendingKey];
+        return {
+          startingConversation: false,
+          conversations: [conversation, ...state.conversations],
+          messagesByConversation: { ...rest, [conversation.id]: [] },
+        };
+      });
+      return null;
+    }
+
+    set((state) => {
+      const rest = { ...state.messagesByConversation };
+      const pendingMessages = pendingKey ? (rest[pendingKey] ?? []) : [];
+      if (pendingKey) {
+        delete rest[pendingKey];
+      }
+      return {
+        conversations: [conversation, ...state.conversations],
+        messagesByConversation: { ...rest, [conversation.id]: pendingMessages },
+        selectedModel:
+          state.availableModels.some((m) => m.id === conversation.model) && conversation.model
+            ? conversation.model
+            : state.selectedModel,
+        activeConversationId: conversation.id,
+        streamingContent: "",
+        isStreaming: Boolean(firstMessage),
+        startingConversation: false,
+        draftInput: firstMessage ? "" : state.draftInput,
+      };
+    });
 
     if (firstMessage) {
-      void get().sendMessage(firstMessage);
+      if (typeof window !== "undefined") {
+        window.history.pushState(null, "", `/q/${conversation.id}`);
+      }
+      await get().sendMessage(firstMessage, { skipOptimisticUserMsg: true });
     }
 
     return conversation.id;
@@ -164,7 +224,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  sendMessage: async (content: string) => {
+  sendMessage: async (content: string, options?: { skipOptimisticUserMsg?: boolean }) => {
     const { activeConversationId, selectedModel } = get();
     if (!activeConversationId) return;
 
@@ -173,20 +233,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
     activeStreamController = controller;
 
     const conversationId = activeConversationId;
-    const optimisticUserMsg: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content,
-      model: null,
-      created_at: new Date().toISOString(),
-    };
 
     set((state) => {
       const existing = state.messagesByConversation[conversationId] ?? [];
+      const nextMessages = options?.skipOptimisticUserMsg
+        ? existing
+        : [
+            ...existing,
+            {
+              id: crypto.randomUUID(),
+              role: "user" as const,
+              content,
+              model: null,
+              created_at: new Date().toISOString(),
+            },
+          ];
       return {
         messagesByConversation: {
           ...state.messagesByConversation,
-          [conversationId]: [...existing, optimisticUserMsg],
+          [conversationId]: nextMessages,
         },
         isStreaming: true,
         streamingContent: "",

@@ -1,7 +1,6 @@
 "use client";
 
 import { KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
 import { Box, IconButton, InputBase } from "@mui/material";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import { useChatStore } from "@/store/useChatStore";
@@ -13,7 +12,6 @@ interface Props {
 }
 
 export default function Composer({ variant = "docked", placeholder }: Props) {
-  const router = useRouter();
   const draftInput = useChatStore((s) => s.draftInput);
   const setDraftInput = useChatStore((s) => s.setDraftInput);
   const sendMessage = useChatStore((s) => s.sendMessage);
@@ -26,16 +24,13 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
 
   const canSend = draftInput.trim().length > 0 && !isStreaming && !startingConversation;
 
-  const submit = async () => {
+  const submit = () => {
     if (!canSend) return;
     const content = draftInput.trim();
     if (!activeConversationId) {
-      const id = await startNewConversation(content);
-      if (id) {
-        router.push(`/q/${id}`);
-      }
+      void startNewConversation(content);
     } else {
-      sendMessage(content);
+      void sendMessage(content);
     }
   };
 
