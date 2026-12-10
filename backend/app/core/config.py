@@ -1,4 +1,8 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env.local"
 
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -19,9 +23,11 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     FRONTEND_ORIGIN: str
     ENVIRONMENT: str = "development"
+    HOST: str = "127.0.0.1"
+    PORT: int = 8000
     OPENROUTER_API_KEY: str
     SYSTEM_PROMPT: str = DEFAULT_SYSTEM_PROMPT
 
-    model_config = SettingsConfigDict(env_file=".env.local", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8")
 
 settings = Settings()
