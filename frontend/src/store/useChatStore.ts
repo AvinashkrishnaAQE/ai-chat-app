@@ -1,9 +1,7 @@
 import { create } from "zustand";
 import { chatApi, ConversationListItem, Message, ModelInfo } from "@/lib/api/chat";
-import { ChatSocket, SocketStatus } from "@/lib/ws/chatSocket";
-import { useAuthStore } from "./useAuthStore";
 
-let activeSocket: ChatSocket | null = null;
+let activeStreamController: AbortController | null = null;
 
 export const DEFAULT_MODEL_ID = "openai/gpt-6-luna";
 
@@ -13,7 +11,6 @@ interface ChatState {
   messagesByConversation: Record<string, Message[]>;
   streamingContent: string;
   isStreaming: boolean;
-  connectionStatus: SocketStatus;
   connectionError: string | null;
   loadingConversations: boolean;
   loadingMessages: boolean;
@@ -21,7 +18,6 @@ interface ChatState {
   selectedModel: string;
   modelsRequested: boolean;
   draftInput: string;
-  pendingFirstMessage: string | null;
 
   loadModels: () => Promise<void>;
   setSelectedModel: (modelId: string) => void;
@@ -29,7 +25,7 @@ interface ChatState {
   loadConversations: () => Promise<void>;
   startNewConversation: (firstMessage?: string) => Promise<void>;
   selectConversation: (id: string) => Promise<void>;
-  sendMessage: (content: string) => void;
+  sendMessage: (content: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
 }
 
@@ -39,7 +35,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messagesByConversation: {},
   streamingContent: "",
   isStreaming: false,
-  connectionStatus: "idle",
   connectionError: null,
   loadingConversations: false,
   loadingMessages: false,
@@ -47,7 +42,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   selectedModel: DEFAULT_MODEL_ID,
   modelsRequested: false,
   draftInput: "",
-  pendingFirstMessage: null,
 
   loadModels: async () => {
     if (get().modelsRequested) return;
@@ -78,26 +72,46 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   startNewConversation: async (firstMessage?: string) => {
-    const selectedModel = get().selectedModel || undefined;
-    const conversation = await chatApi.createConversation(selectedModel);
+    activeStreamController?.abort();
+    activeStreamController = null;
+    const selectedModel = get().selectedModel || DEFAULT_MODEL_ID;
+    set({ connectionError: null });
+
+    let conversation: ConversationListItem;
+    try {
+      conversation = await chatApi.createConversation(selectedModel);
+    } catch (err) {
+      set({
+        connectionError: err instanceof Error ? err.message : "Failed to create conversation.",
+      });
+      return;
+    }
+
     set((state) => ({
       conversations: [conversation, ...state.conversations],
       messagesByConversation: { ...state.messagesByConversation, [conversation.id]: [] },
-      selectedModel: state.selectedModel || conversation.model || "",
-      pendingFirstMessage: firstMessage ?? null,
-      draftInput: "",
+      selectedModel:
+        state.availableModels.some((m) => m.id === conversation.model) && conversation.model
+          ? conversation.model
+          : state.selectedModel,
+      activeConversationId: conversation.id,
+      streamingContent: "",
+      isStreaming: false,
+      draftInput: firstMessage ? "" : state.draftInput,
     }));
-    await get().selectConversation(conversation.id);
+
+    if (firstMessage) {
+      await get().sendMessage(firstMessage);
+    }
   },
 
   selectConversation: async (id: string) => {
-    activeSocket?.close();
-    activeSocket = null;
+    activeStreamController?.abort();
+    activeStreamController = null;
     set({
       activeConversationId: id,
       streamingContent: "",
       isStreaming: false,
-      connectionStatus: "idle",
       connectionError: null,
     });
 
@@ -115,60 +129,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
             selectedModel: validDetailModel ?? state.selectedModel,
           };
         });
+      } catch (err) {
+        set({
+          connectionError: err instanceof Error ? err.message : "Failed to load conversation.",
+        });
       } finally {
         set({ loadingMessages: false });
       }
     }
-
-    const accessToken = useAuthStore.getState().accessToken;
-    if (!accessToken) return;
-
-    activeSocket = new ChatSocket(id, accessToken, {
-      onToken: (chunk) => set((state) => ({ streamingContent: state.streamingContent + chunk })),
-      onDone: ({ assistant_message, conversation_title }) => {
-        set((state) => {
-          const existing = state.messagesByConversation[id] ?? [];
-          return {
-            messagesByConversation: {
-              ...state.messagesByConversation,
-              [id]: [...existing, assistant_message],
-            },
-            streamingContent: "",
-            isStreaming: false,
-            conversations: state.conversations
-              .map((c) =>
-                c.id === id
-                  ? {
-                      ...c,
-                      title: conversation_title,
-                      model: assistant_message.model ?? c.model,
-                      updated_at: assistant_message.created_at,
-                    }
-                  : c
-              )
-              .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()),
-          };
-        });
-      },
-      onError: (detail) => set({ connectionError: detail, isStreaming: false, streamingContent: "" }),
-      onStatusChange: (status) => {
-        set({ connectionStatus: status });
-        if (status === "open") {
-          const pending = get().pendingFirstMessage;
-          if (pending) {
-            set({ pendingFirstMessage: null });
-            get().sendMessage(pending);
-          }
-        }
-      },
-    });
-    activeSocket.connect();
   },
 
-  sendMessage: (content: string) => {
-    const { activeConversationId, messagesByConversation, selectedModel } = get();
-    if (!activeConversationId || !activeSocket) return;
+  sendMessage: async (content: string) => {
+    const { activeConversationId, selectedModel } = get();
+    if (!activeConversationId) return;
 
+    activeStreamController?.abort();
+    const controller = new AbortController();
+    activeStreamController = controller;
+
+    const conversationId = activeConversationId;
     const optimisticUserMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
@@ -176,29 +155,81 @@ export const useChatStore = create<ChatState>((set, get) => ({
       model: null,
       created_at: new Date().toISOString(),
     };
-    const existing = messagesByConversation[activeConversationId] ?? [];
-    set({
-      messagesByConversation: {
-        ...messagesByConversation,
-        [activeConversationId]: [...existing, optimisticUserMsg],
-      },
-      isStreaming: true,
-      streamingContent: "",
-      connectionError: null,
-      draftInput: "",
+
+    set((state) => {
+      const existing = state.messagesByConversation[conversationId] ?? [];
+      return {
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: [...existing, optimisticUserMsg],
+        },
+        isStreaming: true,
+        streamingContent: "",
+        connectionError: null,
+        draftInput: "",
+      };
     });
 
-    activeSocket.sendMessage(content, selectedModel);
+    await chatApi.sendMessageStream(
+      conversationId,
+      content,
+      selectedModel || DEFAULT_MODEL_ID,
+      {
+        onToken: (chunk) => {
+          if (get().activeConversationId !== conversationId) return;
+          set((state) => ({ streamingContent: state.streamingContent + chunk }));
+        },
+        onDone: ({ assistant_message, conversation_title }) => {
+          set((state) => {
+            const existing = state.messagesByConversation[conversationId] ?? [];
+            return {
+              messagesByConversation: {
+                ...state.messagesByConversation,
+                [conversationId]: [...existing, assistant_message],
+              },
+              streamingContent:
+                state.activeConversationId === conversationId ? "" : state.streamingContent,
+              isStreaming:
+                state.activeConversationId === conversationId ? false : state.isStreaming,
+              conversations: state.conversations
+                .map((c) =>
+                  c.id === conversationId
+                    ? {
+                        ...c,
+                        title: conversation_title,
+                        model: assistant_message.model ?? c.model,
+                        updated_at: assistant_message.created_at,
+                      }
+                    : c
+                )
+                .sort(
+                  (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+                ),
+            };
+          });
+        },
+        onError: (detail) => {
+          if (get().activeConversationId !== conversationId) return;
+          set({ connectionError: detail, isStreaming: false, streamingContent: "" });
+        },
+      },
+      controller.signal
+    );
+
+    if (activeStreamController === controller) {
+      activeStreamController = null;
+    }
   },
 
   deleteConversation: async (id: string) => {
     await chatApi.deleteConversation(id);
     if (get().activeConversationId === id) {
-      activeSocket?.close();
-      activeSocket = null;
+      activeStreamController?.abort();
+      activeStreamController = null;
     }
     set((state) => {
-      const { [id]: _, ...rest } = state.messagesByConversation;
+      const rest = { ...state.messagesByConversation };
+      delete rest[id];
       return {
         conversations: state.conversations.filter((c) => c.id !== id),
         messagesByConversation: rest,

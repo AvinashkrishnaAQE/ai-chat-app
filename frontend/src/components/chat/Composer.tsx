@@ -16,16 +16,12 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
   const setDraftInput = useChatStore((s) => s.setDraftInput);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const startNewConversation = useChatStore((s) => s.startNewConversation);
-  const connectionStatus = useChatStore((s) => s.connectionStatus);
   const isStreaming = useChatStore((s) => s.isStreaming);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
 
   const isLanding = variant === "landing";
 
-  const canSend =
-    draftInput.trim().length > 0 &&
-    !isStreaming &&
-    (isLanding || connectionStatus === "open");
+  const canSend = draftInput.trim().length > 0 && !isStreaming;
 
   const submit = () => {
     if (!canSend) return;
@@ -44,13 +40,7 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
     }
   };
 
-  const resolvedPlaceholder =
-    placeholder ??
-    (connectionStatus === "connecting" || connectionStatus === "reconnecting"
-      ? "Connecting..."
-      : connectionStatus === "error"
-      ? "Connection lost — reload to retry"
-      : "Message the assistant...");
+  const resolvedPlaceholder = placeholder ?? "Message the assistant...";
 
   return (
     <Box
@@ -71,7 +61,6 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
         onChange={(e) => setDraftInput(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={resolvedPlaceholder}
-        disabled={!isLanding && connectionStatus === "error"}
         multiline
         maxRows={6}
         fullWidth

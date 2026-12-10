@@ -20,6 +20,12 @@ export interface Message {
   created_at: string;
 }
 
+export interface StreamCallbacks {
+  onToken: (chunk: string) => void;
+  onDone: (payload: { assistant_message: Message; conversation_title: string }) => void;
+  onError: (detail: string) => void;
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Request failed." }));
@@ -45,4 +51,97 @@ export const chatApi = {
     ),
 
   deleteConversation: (id: string) => apiRequest(`/chats/${id}`, { method: "DELETE" }),
+
+  sendMessageStream: async (
+    conversationId: string,
+    content: string,
+    model: string,
+    callbacks: StreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<void> => {
+    let completed = false;
+    try {
+      const res = await apiRequest(`/chats/${conversationId}/messages`, {
+        method: "POST",
+        headers: { Accept: "text/event-stream" },
+        body: JSON.stringify({ content, model }),
+        signal,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Request failed." }));
+        callbacks.onError(err.detail || "Request failed.");
+        return;
+      }
+
+      if (!res.body) {
+        callbacks.onError("Streaming is not supported in this browser.");
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      const processBlock = (rawBlock: string) => {
+        const block = rawBlock.replace(/\r/g, "");
+        if (!block.trim()) return;
+
+        let eventType = "message";
+        const dataLines: string[] = [];
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trimStart());
+          }
+        }
+        if (dataLines.length === 0) return;
+
+        const payload = JSON.parse(dataLines.join("\n"));
+        if (eventType === "token") {
+          callbacks.onToken(payload.content);
+        } else if (eventType === "done") {
+          completed = true;
+          callbacks.onDone(payload);
+        } else if (eventType === "error") {
+          completed = true;
+          callbacks.onError(payload.detail || "Something went wrong.");
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (value) {
+          buffer += decoder.decode(value, { stream: !done });
+          let boundary = buffer.search(/\r?\n\r?\n/);
+          while (boundary !== -1) {
+            const rawBlock = buffer.slice(0, boundary);
+            const sepMatch = buffer.slice(boundary).match(/^\r?\n\r?\n/);
+            const sepLen = sepMatch ? sepMatch[0].length : 2;
+            buffer = buffer.slice(boundary + sepLen);
+            processBlock(rawBlock);
+            boundary = buffer.search(/\r?\n\r?\n/);
+          }
+        }
+        if (done) break;
+      }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        processBlock(buffer);
+      }
+
+      if (!completed && !signal?.aborted) {
+        callbacks.onError("Stream ended unexpectedly.");
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (!completed) {
+        callbacks.onError(err instanceof Error ? err.message : "Failed to send message.");
+      }
+    }
+  },
 };

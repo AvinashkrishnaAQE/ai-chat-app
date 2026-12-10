@@ -1,13 +1,31 @@
+import json
 from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.api.deps import get_current_user
 from app.models.user import User
-from app.schemas.chat import ConversationCreate, ConversationListItem, ConversationDetail, ModelInfo
+from app.schemas.chat import (
+    ConversationCreate,
+    ConversationDetail,
+    ConversationListItem,
+    MessageCreate,
+    ModelInfo,
+)
 from app.services import chat_service
-from app.services.llm_service import MODEL_CATALOG, DEFAULT_MODEL, is_valid_model
+from app.services.llm_service import (
+    DEFAULT_MODEL,
+    LLMError,
+    MODEL_CATALOG,
+    is_valid_model,
+    stream_completion,
+)
 
 router = APIRouter(prefix="/chats", tags=["chats"])
+
+
+def _sse_event(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
 @router.get("/models", response_model=list[ModelInfo])
@@ -48,6 +66,84 @@ def get_chat(
         title=conversation.title,
         model=conversation.model,
         messages=conversation.loaded_messages,
+    )
+
+
+@router.post(
+    "/{conversation_id}/messages",
+    summary="Send a message and stream the assistant reply (SSE)",
+    responses={
+        200: {
+            "description": "Server-Sent Events stream emitting token, done, and error events.",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        },
+        400: {"description": "Invalid model or empty message"},
+        404: {"description": "Conversation not found"},
+    },
+)
+async def send_message(
+    conversation_id: str,
+    payload: MessageCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    model_id = payload.model or DEFAULT_MODEL
+    if not is_valid_model(model_id):
+        raise HTTPException(status_code=400, detail=f"Unknown model: {model_id}")
+
+    try:
+        _, is_first = chat_service.create_user_message(
+            db, conversation_id, current_user.id, payload.content
+        )
+    except chat_service.ChatError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+
+    history = chat_service.get_message_history(db, conversation_id)
+
+    async def event_stream():
+        full_reply = ""
+        try:
+            async for chunk in stream_completion(model_id, history):
+                full_reply += chunk
+                yield _sse_event("token", {"content": chunk})
+        except LLMError as e:
+            yield _sse_event("error", {"detail": e.message})
+            return
+
+        # Open a dedicated session because FastAPI closes request-scoped Depends(get_db)
+        # before StreamingResponse finishes iterating.
+        stream_db = SessionLocal()
+        try:
+            assistant_message, conversation_title = chat_service.save_assistant_message(
+                stream_db, conversation_id, full_reply, model_id, is_first, payload.content
+            )
+        except Exception:
+            yield _sse_event("error", {"detail": "Failed to save assistant response."})
+            return
+        finally:
+            stream_db.close()
+
+        yield _sse_event(
+            "done",
+            {
+                "assistant_message": {
+                    "id": str(assistant_message.id),
+                    "role": assistant_message.role.value,
+                    "content": assistant_message.content,
+                    "model": assistant_message.model,
+                    "created_at": assistant_message.created_at.isoformat(),
+                },
+                "conversation_title": conversation_title,
+            },
+        )
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

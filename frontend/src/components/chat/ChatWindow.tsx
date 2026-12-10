@@ -12,7 +12,6 @@ export default function ChatWindow() {
   const loadingMessages = useChatStore((s) => s.loadingMessages);
   const streamingContent = useChatStore((s) => s.streamingContent);
   const isStreaming = useChatStore((s) => s.isStreaming);
-  const connectionStatus = useChatStore((s) => s.connectionStatus);
   const connectionError = useChatStore((s) => s.connectionError);
 
   if (!activeConversationId) {
@@ -32,6 +31,11 @@ export default function ChatWindow() {
           What can I help with?
         </Typography>
         <Box sx={{ width: "100%", maxWidth: 760 }}>
+          {connectionError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {connectionError}
+            </Alert>
+          )}
           <Composer variant="landing" placeholder="How can I help you today?" />
         </Box>
         <QuickPrompts />
@@ -43,11 +47,6 @@ export default function ChatWindow() {
 
   return (
     <Box sx={{ flex: 1, display: "flex", flexDirection: "column", height: "100vh" }}>
-      {connectionStatus === "reconnecting" && (
-        <Alert severity="warning" sx={{ borderRadius: 0 }}>
-          Reconnecting...
-        </Alert>
-      )}
       {connectionError && (
         <Alert severity="error" sx={{ borderRadius: 0 }}>
           {connectionError}

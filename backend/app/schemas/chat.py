@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ConversationListItem(BaseModel):
@@ -38,3 +38,16 @@ class ModelInfo(BaseModel):
 
 class ConversationCreate(BaseModel):
     model: str | None = None
+
+
+class MessageCreate(BaseModel):
+    content: str = Field(..., min_length=1, description="User prompt text")
+    model: str | None = Field(default=None, description="Model ID to use for completion")
+
+    @field_validator("content")
+    @classmethod
+    def strip_non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Message content cannot be empty")
+        return stripped
