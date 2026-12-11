@@ -68,7 +68,7 @@ export default function Sidebar() {
       <Box sx={{ px: 2, pt: 2, pb: 1 }}>
         <Link href="/" style={{ textDecoration: "none" }}>
           <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
-            CusT
+            MaDMinD
           </Typography>
         </Link>
       </Box>
