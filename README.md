@@ -113,14 +113,14 @@ Settings are loaded from environment variables and `backend/.env.local` via `app
 | `LOG_LEVEL` | No | `INFO` | Root log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, etc.) |
 | `LOG_FORMAT` | No | `auto` | `auto`, `console`, or `json` |
 | `HOST` | No | `127.0.0.1` | Bind host for `backend/main.py` |
-| `PORT` | No | `8000` | Bind port for `backend/main.py` |
+| `PORT` | No | `8080` | Bind port for `backend/main.py` |
 | `SYSTEM_PROMPT` | No | Built-in default | System prompt prepended to LLM completions |
 
 ### Frontend (`frontend/.env.local`)
 
 | Variable | Required | Description |
 |---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | Yes | Backend API base URL (e.g. `http://localhost:8000/api/v1`) |
+| `NEXT_PUBLIC_API_BASE_URL` | Yes | Backend API base URL (e.g. `http://localhost:8080/api/v1`) |
 
 ---
 
@@ -148,7 +148,7 @@ cd backend
 venv/bin/uvicorn app.main:app --app-dir src --reload
 ```
 
-Interactive API docs are available at `http://127.0.0.1:8000/docs` and `http://127.0.0.1:8000/redoc`.
+Interactive API docs are available at `http://127.0.0.1:8080/docs` and `http://127.0.0.1:8080/redoc`.
 
 ### 2. Frontend
 

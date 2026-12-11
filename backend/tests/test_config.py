@@ -23,7 +23,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(cfg.LOG_LEVEL, "INFO")
         self.assertEqual(cfg.LOG_FORMAT, "auto")
         self.assertEqual(cfg.HOST, "127.0.0.1")
-        self.assertEqual(cfg.PORT, 8000)
+        self.assertEqual(cfg.PORT, 8080)
         self.assertEqual(cfg.SYSTEM_PROMPT, DEFAULT_SYSTEM_PROMPT)
 
 

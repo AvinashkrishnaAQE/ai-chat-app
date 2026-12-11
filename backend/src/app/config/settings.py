@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "auto"
     HOST: str = "127.0.0.1"
-    PORT: int = 8000
+    PORT: int = 8080
     OPENROUTER_API_KEY: str
     SYSTEM_PROMPT: str = DEFAULT_SYSTEM_PROMPT
 
