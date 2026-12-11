@@ -29,8 +29,16 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+    const maxHeight = Math.min(168, Math.max(96, Math.round(window.innerHeight * 0.28)));
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
   }, [draftInput]);
+
+  useEffect(() => {
+    if (!isLanding || typeof window === "undefined") return;
+    if (window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768) {
+      textareaRef.current?.focus();
+    }
+  }, [isLanding]);
 
   const submit = () => {
     if (!canSend) return;
@@ -67,14 +75,13 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
         onChange={(e) => setDraftInput(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={resolvedPlaceholder}
-        autoFocus={isLanding}
         aria-label="Message prompt"
         className={cn(
-          "chat-scroll block w-full resize-none bg-transparent px-4 text-foreground placeholder:text-muted-foreground/75 focus:outline-none",
-          isLanding ? "pt-4 pb-2 text-[15.5px]" : "pt-3 pb-1.5 text-[14.5px]"
+          "chat-scroll block w-full resize-none bg-transparent px-3.5 text-foreground placeholder:text-muted-foreground/75 focus:outline-none sm:px-4",
+          isLanding ? "pt-3.5 pb-2 text-[16px] sm:pt-4 sm:text-[15.5px]" : "pt-3 pb-1.5 text-[16px] sm:text-[14.5px]"
         )}
       />
-      <div className="flex items-center justify-between px-2.5 pb-2.5">
+      <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
         <ModelPicker />
         <button
           type="button"
@@ -82,7 +89,7 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
           disabled={!canSend}
           aria-label={isBusy ? "Generating response" : "Send message"}
           className={cn(
-            "inline-flex size-8 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9",
             canSend
               ? "cursor-pointer bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgb(255_122_47/0.65)] hover:opacity-90"
               : "cursor-not-allowed bg-muted text-muted-foreground/60"

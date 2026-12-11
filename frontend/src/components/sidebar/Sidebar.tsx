@@ -36,6 +36,15 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     }
   }, [user, loadConversations]);
 
+  useEffect(() => {
+    if (!mobileOpen || !onCloseMobile) return;
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const handleLogout = async () => {
     try {
       await logoutRequest();
@@ -63,16 +72,16 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const initial = (user?.full_name?.trim()[0] ?? user?.email?.[0] ?? "?").toUpperCase();
 
   const sidebarBody = (
-    <aside className="flex h-dvh w-[264px] shrink-0 flex-col border-r border-border bg-card text-foreground">
+    <aside className="flex h-dvh w-[min(84vw,272px)] shrink-0 flex-col border-r border-border bg-card pt-[env(safe-area-inset-top)] text-foreground md:w-[264px]">
       {/* Brand header */}
-      <div className="flex items-center justify-between px-4 pt-4 pb-2.5">
+      <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 sm:pt-4">
         <Link
           href="/chat"
           onClick={() => {
             clearActiveConversation();
             onCloseMobile?.();
           }}
-          className="group flex items-center gap-2 text-foreground"
+          className="group flex min-h-10 items-center gap-2 text-foreground md:min-h-0"
         >
           <SyntraMark className="size-6 transition-transform duration-500 ease-out group-hover:rotate-45" />
           <span className="text-[18px] font-medium tracking-[-0.03em]">MaDMinD</span>
@@ -83,36 +92,36 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             type="button"
             onClick={onCloseMobile}
             aria-label="Close sidebar"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
           >
-            <X className="size-4" aria-hidden />
+            <X className="size-4.5" aria-hidden />
           </button>
         ) : null}
       </div>
 
       {/* New chat + Search */}
-      <div className="space-y-1.5 px-3 pb-2">
+      <div className="space-y-2 px-3 pb-2 md:space-y-1.5">
         <Link
           href="/chat"
           onClick={() => {
             clearActiveConversation();
             onCloseMobile?.();
           }}
-          className="flex items-center gap-2 rounded-lg border border-border/80 bg-elevated px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted"
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-border/80 bg-elevated px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted md:min-h-9"
         >
           <Plus className="size-4 text-primary" strokeWidth={2} aria-hidden />
           <span>New chat</span>
         </Link>
 
-        <div className="flex items-center gap-2 rounded-lg border border-transparent bg-muted/60 px-2.5 py-1.5 transition-colors focus-within:border-primary/60 focus-within:bg-elevated">
-          <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="flex min-h-10 items-center gap-2 rounded-lg border border-transparent bg-muted/60 px-2.5 py-1.5 transition-colors focus-within:border-primary/60 focus-within:bg-elevated md:min-h-8">
+          <Search className="size-4 shrink-0 text-muted-foreground md:size-3.5" aria-hidden />
           <input
             type="search"
             placeholder="Search chats..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search chats"
-            className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="w-full bg-transparent text-[16px] text-foreground placeholder:text-muted-foreground focus:outline-none md:text-xs"
           />
         </div>
       </div>
@@ -137,7 +146,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 href={`/q/${c.id}`}
                 onClick={() => onCloseMobile?.()}
                 className={cn(
-                  "group relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
+                  "group relative flex min-h-11 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors md:min-h-9",
                   active
                     ? "bg-muted font-medium text-foreground"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -150,15 +159,15 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                     active ? "bg-primary" : "bg-transparent"
                   )}
                 />
-                <span className="flex-1 truncate text-[13.5px]">{c.title}</span>
+                <span className="flex-1 truncate text-[14px] md:text-[13.5px]">{c.title}</span>
                 <button
                   type="button"
                   onClick={(e) => void handleDelete(e, c.id)}
                   aria-label={`Delete ${c.title}`}
                   title="Delete chat"
-                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-7 md:opacity-0 md:group-hover:opacity-100 pointer-coarse:opacity-100"
                 >
-                  <Trash2 className="size-3.5" aria-hidden />
+                  <Trash2 className="size-4 md:size-3.5" aria-hidden />
                 </button>
               </Link>
             );
@@ -167,7 +176,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       </nav>
 
       {/* Footer */}
-      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
             {initial}
@@ -183,7 +192,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onClick={() => void handleLogout()}
             aria-label="Log out"
             title="Log out"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-8"
           >
             <LogOut className="size-4" strokeWidth={1.8} aria-hidden />
           </button>
@@ -196,7 +205,12 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     <>
       <div className="hidden md:block">{sidebarBody}</div>
       {mobileOpen ? (
-        <div className="fixed inset-0 z-40 flex md:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation sidebar"
+          className="fixed inset-0 z-40 flex md:hidden"
+        >
           <div
             aria-hidden
             onClick={onCloseMobile}

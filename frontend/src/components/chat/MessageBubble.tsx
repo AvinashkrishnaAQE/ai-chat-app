@@ -74,13 +74,13 @@ function CodeBlock({
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border bg-muted/60 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-        <span className="font-mono uppercase tracking-wider">{language}</span>
+    <div className="my-3 max-w-full overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+        <span className="truncate font-mono uppercase tracking-wider">{language}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-6 sm:px-2 sm:py-0.5"
         >
           {copied ? (
             <>
@@ -95,21 +95,23 @@ function CodeBlock({
           )}
         </button>
       </div>
-      <SyntaxHighlighter
-        style={isDark ? oneDark : oneLight}
-        language={language}
-        PreTag="div"
-        customStyle={{
-          margin: 0,
-          borderRadius: 0,
-          padding: "0.875rem 1rem",
-          fontSize: "0.8125rem",
-          lineHeight: 1.6,
-          background: "transparent",
-        }}
-      >
-        {code}
-      </SyntaxHighlighter>
+      <div className="chat-scroll max-w-full overflow-x-auto">
+        <SyntaxHighlighter
+          style={isDark ? oneDark : oneLight}
+          language={language}
+          PreTag="div"
+          customStyle={{
+            margin: 0,
+            borderRadius: 0,
+            padding: "0.75rem 0.875rem",
+            fontSize: "0.8125rem",
+            lineHeight: 1.6,
+            background: "transparent",
+          }}
+        >
+          {code}
+        </SyntaxHighlighter>
+      </div>
     </div>
   );
 }
@@ -136,7 +138,17 @@ export default function MessageBubble({
   const userInitials = getUserInitials(user?.full_name, user?.email);
 
   const markdownClasses =
-    "chat-markdown text-[14.5px] leading-[1.65] [&_p+p]:mt-3 [&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li+li]:mt-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/60 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-3.5 [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-sm [&_h3]:font-semibold [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_hr]:my-4 [&_hr]:border-border [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_th]:border [&_th]:border-border [&_th]:bg-muted/60 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_td]:border [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5";
+    "chat-markdown text-[14.5px] leading-[1.65] [overflow-wrap:anywhere] [&_p+p]:mt-3 [&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li+li]:mt-1 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/60 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-3.5 [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-sm [&_h3]:font-semibold [&_a]:break-words [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_hr]:my-4 [&_hr]:border-border [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_th]:border-b [&_th]:border-border [&_th]:bg-muted/60 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_td]:border-t [&_td]:border-border [&_td]:px-2.5 [&_td]:py-1.5";
+
+  const sharedTableComponent = {
+    table({ children }: { children?: React.ReactNode }) {
+      return (
+        <div className="chat-scroll my-3 max-w-full overflow-x-auto rounded-lg border border-border">
+          <table>{children}</table>
+        </div>
+      );
+    },
+  };
 
   if (isUser) {
     return (
@@ -145,12 +157,12 @@ export default function MessageBubble({
         <MessageBody>
           <MessageContent>
             <div className={markdownClasses}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={sharedTableComponent}>
                 {message.content}
               </ReactMarkdown>
             </div>
           </MessageContent>
-          <div className="flex min-h-7 items-center gap-1">
+          <div className="flex min-h-9 items-center gap-1 sm:min-h-7">
             <MessageActions>
               <MessageCopyButton value={message.content} />
             </MessageActions>
@@ -183,6 +195,7 @@ export default function MessageBubble({
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
+                  ...sharedTableComponent,
                   code({ className, children, ...props }) {
                     const match = /language-(\w+)/.exec(className || "");
                     if (match) {
@@ -212,7 +225,7 @@ export default function MessageBubble({
         )}
 
         {!isStreaming ? (
-          <div className="flex min-h-7 items-center gap-1.5">
+          <div className="flex min-h-9 items-center gap-1.5 sm:min-h-7">
             {timeLabel ? (
               <MessageTimestamp dateTime={message.created_at} className="px-0">
                 {timeLabel}

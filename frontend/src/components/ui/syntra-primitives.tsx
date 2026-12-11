@@ -23,8 +23,8 @@ export const SYNTRA_THEME_CSS = `
   --color-n3-input-bg: rgb(255 255 255 / 0.72);
   --font-n3-sans: var(--font-onest), 'Onest', ui-sans-serif, system-ui, sans-serif;
 
-  --n3-gutter: 20px;
-  --n3-nav-space: 76px;
+  --n3-gutter: 16px;
+  --n3-nav-space: 72px;
   transition: background-color 350ms ease, color 350ms ease;
 }
 
@@ -42,6 +42,12 @@ export const SYNTRA_THEME_CSS = `
   --color-n3-input-bg: rgb(19 18 16 / 0.68);
 }
 
+@media (min-width: 480px) {
+  .n3-root {
+    --n3-gutter: 24px;
+  }
+}
+
 @media (min-width: 640px) {
   .n3-root {
     --n3-gutter: 32px;
@@ -55,8 +61,8 @@ export const SYNTRA_THEME_CSS = `
 }
 
 .n3-frame {
-  padding-left: var(--n3-gutter);
-  padding-right: var(--n3-gutter);
+  padding-left: max(var(--n3-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--n3-gutter), env(safe-area-inset-right));
 }
 
 .n3-hero {
@@ -71,7 +77,7 @@ export const SYNTRA_THEME_CSS = `
 
 /* ---------- Type ---------- */
 .n3-h1 {
-  font-size: clamp(2.5rem, 1.1rem + 3.6vw, 4.35rem);
+  font-size: clamp(2.15rem, 1.05rem + 3.8vw, 4.35rem);
   line-height: 1.06;
   letter-spacing: -0.035em;
 }
@@ -541,7 +547,7 @@ export const ThemeToggleButton = ({ mode, onToggle, reduce }: ThemeToggleButtonP
     whileTap={reduce ? undefined : { scale: 0.92 }}
     aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
     title={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-    className='border-(color:--color-n3-line) bg-(color:--color-n3-secondary-bg) hover:bg-(color:--color-n3-secondary-hover) hover:border-(color:--color-n3-accent) text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) grid size-11 cursor-pointer place-items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2'
+    className='border-(color:--color-n3-line) bg-(color:--color-n3-secondary-bg) hover:bg-(color:--color-n3-secondary-hover) hover:border-(color:--color-n3-accent) text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-11'
   >
     <AnimatePresence mode='wait' initial={false}>
       {mode === 'dark' ? (

@@ -37,7 +37,7 @@ const AMBIENT_ORBS = [
 ] as const;
 
 const INPUT_BASE_CLASS =
-  "border-(color:--color-n3-line) bg-(color:--color-n3-input-bg) text-(color:--color-n3-ink) placeholder:text-(color:--color-n3-grey)/70 hover:border-(color:--color-n3-grey) focus:border-(color:--color-n3-accent) h-12 w-full rounded-xl border pl-10 text-[15px] transition-colors duration-200 focus:outline-none";
+  "border-(color:--color-n3-line) bg-(color:--color-n3-input-bg) text-(color:--color-n3-ink) placeholder:text-(color:--color-n3-grey)/70 hover:border-(color:--color-n3-grey) focus:border-(color:--color-n3-accent) h-12 w-full rounded-xl border pl-10 text-[16px] transition-colors duration-200 focus:outline-none sm:text-[15px]";
 
 type AuthShellProps = {
   eyebrow: string;
@@ -115,13 +115,13 @@ export function AuthShell({
           <SyntraFloorSpotlight wide gridStroke={palette.floorGrid} spotSize={400} />
 
           <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-            <div className="n3-halo absolute top-1/2 left-1/2 size-[680px] -translate-x-1/2 -translate-y-1/2 opacity-75" />
+            <div className="n3-halo absolute top-1/2 left-1/2 size-[min(680px,130vw)] -translate-x-1/2 -translate-y-1/2 opacity-75" />
 
             <m.div
               style={{ x: backX, y: backY }}
               className="absolute inset-0 flex items-center justify-center opacity-70"
             >
-              <SyntraDepthBackdrop palette={palette} className="size-[980px] max-w-none overflow-visible" />
+              <SyntraDepthBackdrop palette={palette} className="size-[min(980px,175vw)] max-w-none overflow-visible" />
             </m.div>
 
             <m.div
@@ -130,7 +130,7 @@ export function AuthShell({
             >
               <SyntraTechnicalBackdrop
                 stroke={palette.techStroke}
-                className="size-[980px] max-w-none overflow-visible"
+                className="size-[min(980px,175vw)] max-w-none overflow-visible"
               />
             </m.div>
 
@@ -178,22 +178,22 @@ export function AuthShell({
           <header className="n3-drop sticky top-0 z-20">
             <nav
               aria-label="Auth navigation"
-              className="n3-frame mx-auto flex h-18 max-w-360 items-center justify-between lg:h-24"
+              className="n3-frame mx-auto flex h-16 max-w-360 items-center justify-between gap-2 sm:h-18 lg:h-24"
             >
               <Link
                 href="/"
                 aria-label="MaDMinD home"
-                className="text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) group flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4"
+                className="text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) group flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 sm:gap-2.5"
               >
-                <SyntraMark className="size-9 transition-transform duration-500 ease-out group-hover:rotate-45" />
-                <span className="text-[26px] font-medium tracking-[-0.04em]">MaDMinD</span>
+                <SyntraMark className="size-8 transition-transform duration-500 ease-out group-hover:rotate-45 sm:size-9" />
+                <span className="text-[20px] font-medium tracking-[-0.04em] min-[380px]:text-[22px] sm:text-[26px]">MaDMinD</span>
               </Link>
 
-              <div className="flex items-center gap-2.5 sm:gap-3.5">
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3.5">
                 <ThemeToggleButton mode={mode} onToggle={toggleMode} reduce={reduce} />
                 <Link
                   href={navAction.href}
-                  className="n3-flip bg-(color:--color-n3-nav-cta-bg) text-(color:--color-n3-nav-cta-fg) focus-visible:outline-(color:--color-n3-accent) inline-flex h-11 items-center rounded-full px-5 text-[15px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-12 sm:px-6"
+                  className="n3-flip bg-(color:--color-n3-nav-cta-bg) text-(color:--color-n3-nav-cta-fg) focus-visible:outline-(color:--color-n3-accent) inline-flex h-10 items-center rounded-full px-4 text-[14px] font-medium whitespace-nowrap transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-12 sm:px-6 sm:text-[15px]"
                 >
                   <FlipLabel className="gap-2">
                     {navAction.label}
@@ -205,21 +205,21 @@ export function AuthShell({
           </header>
 
           {/* Centered Auth Card */}
-          <main className="n3-frame flex flex-1 items-center justify-center py-8 sm:py-10">
+          <main className="n3-frame flex flex-1 items-center justify-center py-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:py-10">
             <m.div
               initial={reduce ? false : { opacity: 0, y: 18, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.55, ease: SYNTRA_EASE }}
               onPointerEnter={() => setCardHovered(true)}
               onPointerLeave={() => setCardHovered(false)}
-              className={`n3-stage-card w-full max-w-[440px] p-7 sm:p-9 ${cardHovered ? "n3-stage-card-lit" : ""}`}
+              className={`n3-stage-card w-full max-w-[440px] p-5 sm:p-8 ${cardHovered ? "n3-stage-card-lit" : ""}`}
             >
-              <p className="text-(color:--color-n3-grey) flex items-center gap-3 text-[11px] font-medium tracking-[0.22em] uppercase">
-                <span aria-hidden className="n3-dot bg-(color:--color-n3-accent) size-2 rounded-full" />
+              <p className="text-(color:--color-n3-grey) flex items-center gap-3 text-[11px] font-medium tracking-[0.2em] uppercase sm:tracking-[0.22em]">
+                <span aria-hidden className="n3-dot bg-(color:--color-n3-accent) size-2 shrink-0 rounded-full" />
                 {eyebrow}
               </p>
 
-              <h1 className="text-(color:--color-n3-ink) mt-4 text-[32px] leading-[1.12] font-normal tracking-[-0.03em] sm:text-[36px]">
+              <h1 className="text-(color:--color-n3-ink) mt-4 text-[28px] leading-[1.12] font-normal tracking-[-0.03em] sm:text-[36px]">
                 {heading}
               </h1>
 
@@ -313,7 +313,7 @@ export function AuthField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`${INPUT_BASE_CLASS} ${endAdornment ? "pr-11" : "pr-4"}`}
+          className={`${INPUT_BASE_CLASS} ${endAdornment ? "pr-12" : "pr-4"}`}
         />
         {endAdornment}
       </div>
@@ -374,7 +374,7 @@ export function AuthPasswordField({
           onClick={() => setShowPassword((v) => !v)}
           aria-label={showPassword ? "Hide password" : "Show password"}
           aria-pressed={showPassword}
-          className="text-(color:--color-n3-grey) hover:text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) absolute top-1/2 right-3 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-(color:--color-n3-grey) hover:text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) absolute top-1/2 right-1.5 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:right-2 sm:size-8"
         >
           {showPassword ? (
             <EyeOff className="size-4" strokeWidth={1.7} aria-hidden />
@@ -422,7 +422,7 @@ export function AuthInlineLink({ href, children }: { href: string; children: Rea
   return (
     <Link
       href={href}
-      className="n3-nav-link text-(color:--color-n3-ink) hover:text-(color:--color-n3-accent) focus-visible:outline-(color:--color-n3-accent) inline-block rounded-sm py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="n3-nav-link text-(color:--color-n3-ink) hover:text-(color:--color-n3-accent) focus-visible:outline-(color:--color-n3-accent) inline-flex min-h-10 items-center rounded-sm px-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-0 sm:py-1"
     >
       {children}
     </Link>

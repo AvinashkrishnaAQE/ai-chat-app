@@ -1509,7 +1509,9 @@ const CoreVisual = ({ palette, open, setOpen }: CoreVisualProps) => {
   const pointerType = useRef('mouse')
   const visualRef = useRef<HTMLDivElement>(null)
 
-  const reduce = useReducedMotion() ?? false
+  const mounted = useIsMounted()
+  const rawReduce = useReducedMotion()
+  const reduce = mounted && (rawReduce ?? false)
   const onScreen = useInView(visualRef, { initial: true, margin: '40px' })
   const pageVisible = useSyncExternalStore(subscribeToVisibility, isPageVisible, isPageVisibleOnServer)
 
@@ -1577,7 +1579,7 @@ const CoreVisual = ({ palette, open, setOpen }: CoreVisualProps) => {
           ref={visualRef}
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
-          className='n3-enter @container relative -my-[6%] -ml-[12.5%] aspect-square w-[125%] max-w-none md:mx-auto md:my-0 md:w-full md:max-w-[840px] lg:mx-0 lg:w-[104%] lg:max-w-none'
+          className='n3-enter @container relative -my-[2%] -ml-[10%] aspect-square w-[120%] max-w-none sm:-my-[4%] sm:-ml-[12.5%] sm:w-[125%] md:mx-auto md:my-0 md:w-full md:max-w-[840px] lg:mx-0 lg:w-[104%] lg:max-w-none'
         >
           <div className='absolute inset-0'>
             <div aria-hidden className='n3-halo pointer-events-none absolute inset-[6%]' />
@@ -1672,13 +1674,13 @@ const HeroCopy = ({ primaryHref, onExplore, exploring }: HeroCopyProps) => (
   <div className='flex flex-col justify-center'>
     <p
       {...rise(0.1)}
-      className='n3-rise text-(color:--color-n3-grey) flex items-center gap-3 text-[12px] font-medium tracking-[0.22em] uppercase'
+      className='n3-rise text-(color:--color-n3-grey) flex items-center gap-2.5 text-[11px] font-medium tracking-[0.16em] uppercase sm:gap-3 sm:text-[12px] sm:tracking-[0.22em]'
     >
-      <span aria-hidden className='n3-dot bg-(color:--color-n3-accent) size-2 rounded-full' />
+      <span aria-hidden className='n3-dot bg-(color:--color-n3-accent) size-2 shrink-0 rounded-full' />
       {COPY.eyebrow}
     </p>
 
-    <h1 id='n3-title' {...rise(0.18)} className='n3-rise n3-h1 text-(color:--color-n3-ink) mt-7 font-normal'>
+    <h1 id='n3-title' {...rise(0.18)} className='n3-rise n3-h1 text-(color:--color-n3-ink) mt-5 font-normal sm:mt-7'>
       {COPY.headline.map((line, i) => (
         <span key={line} className='block'>
           {line}
@@ -1687,14 +1689,14 @@ const HeroCopy = ({ primaryHref, onExplore, exploring }: HeroCopyProps) => (
       ))}
     </h1>
 
-    <p {...rise(0.3)} className='n3-rise text-(color:--color-n3-grey) mt-7 max-w-[30rem] text-[17px] leading-[1.6] lg:text-[19px]'>
+    <p {...rise(0.3)} className='n3-rise text-(color:--color-n3-grey) mt-5 max-w-[30rem] text-[15.5px] leading-[1.6] sm:mt-7 sm:text-[17px] lg:text-[19px]'>
       {COPY.body}
     </p>
 
-    <div {...rise(0.4)} className='n3-rise mt-9 flex flex-wrap items-center gap-3'>
+    <div {...rise(0.4)} className='n3-rise mt-7 flex flex-wrap items-center gap-3 sm:mt-9'>
       <Link
         href={primaryHref}
-        className='n3-flip bg-(color:--color-n3-accent) focus-visible:outline-(color:--color-n3-ink) inline-flex h-13 items-center rounded-full px-7 text-[16px] font-medium text-white shadow-[0_8px_24px_-8px_rgb(255_122_47/0.55)] transition-shadow duration-300 hover:shadow-[0_14px_30px_-8px_rgb(255_122_47/0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14'
+        className='n3-flip bg-(color:--color-n3-accent) focus-visible:outline-(color:--color-n3-ink) inline-flex h-12 items-center rounded-full px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_rgb(255_122_47/0.55)] transition-shadow duration-300 hover:shadow-[0_14px_30px_-8px_rgb(255_122_47/0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14 sm:px-7 sm:text-[16px]'
       >
         <FlipLabel className='gap-2.5'>
           {COPY.primaryCta}
@@ -1705,7 +1707,7 @@ const HeroCopy = ({ primaryHref, onExplore, exploring }: HeroCopyProps) => (
         type='button'
         aria-pressed={exploring}
         onClick={onExplore}
-        className='n3-flip border-(color:--color-n3-line) bg-(color:--color-n3-secondary-bg) hover:bg-(color:--color-n3-secondary-hover) text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) inline-flex h-13 cursor-pointer items-center rounded-full border px-6 text-[16px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14'
+        className='n3-flip border-(color:--color-n3-line) bg-(color:--color-n3-secondary-bg) hover:bg-(color:--color-n3-secondary-hover) text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) inline-flex h-12 cursor-pointer items-center rounded-full border px-5 text-[15px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14 sm:px-6 sm:text-[16px]'
       >
         <FlipLabel className='gap-3'>
           <span className='border-(color:--color-n3-ink) grid size-5 place-items-center rounded-full border'>
@@ -1716,7 +1718,7 @@ const HeroCopy = ({ primaryHref, onExplore, exploring }: HeroCopyProps) => (
       </button>
     </div>
 
-    <dl {...rise(0.58)} className='n3-rise mt-12 grid grid-cols-3 sm:flex sm:items-stretch lg:mt-20'>
+    <dl {...rise(0.58)} className='n3-rise mt-10 grid grid-cols-1 gap-4 min-[400px]:grid-cols-3 min-[400px]:gap-0 sm:mt-12 sm:flex sm:items-stretch lg:mt-20'>
       {METRICS.map(({ value, label, icon }, i) => {
         const Icon = ICONS[icon]
 
@@ -1724,12 +1726,12 @@ const HeroCopy = ({ primaryHref, onExplore, exploring }: HeroCopyProps) => (
           <div
             key={label}
             className={cn(
-              'group flex flex-col items-start gap-2 pr-3 transition-transform duration-300 hover:-translate-y-0.5 sm:flex-row sm:items-center sm:gap-3 sm:pr-8',
-              i > 0 && 'border-(color:--color-n3-line) border-l pl-4 sm:pl-8'
+              'group flex flex-row items-center gap-3 transition-transform duration-300 hover:-translate-y-0.5 min-[400px]:flex-col min-[400px]:items-start min-[400px]:gap-2 min-[400px]:pr-2.5 sm:flex-row sm:items-center sm:gap-3 sm:pr-8',
+              i > 0 && 'border-(color:--color-n3-line) border-t pt-4 min-[400px]:border-t-0 min-[400px]:border-l min-[400px]:pt-0 min-[400px]:pl-3 sm:pl-8'
             )}
           >
             <Icon
-              className='text-(color:--color-n3-ink) group-hover:text-(color:--color-n3-accent) size-8 shrink-0 transition-colors duration-300'
+              className='text-(color:--color-n3-ink) group-hover:text-(color:--color-n3-accent) size-7 shrink-0 transition-colors duration-300 sm:size-8'
               strokeWidth={1.25}
               aria-hidden
             />
@@ -1785,7 +1787,9 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
   const [open, setOpen] = useState(false)
 
   const wrapRef = useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion() ?? false
+  const mounted = useIsMounted()
+  const rawReduce = useReducedMotion()
+  const reduce = mounted && (rawReduce ?? false)
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 12)
@@ -1809,6 +1813,15 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open])
+
   const handleMenuToggle = () => setOpen(v => !v)
   const handleMenuClose = () => setOpen(false)
 
@@ -1821,11 +1834,11 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
         <div className={cn('n3-nav-bar', (scrolled || open) && 'n3-nav-bar-scrolled')}>
           <nav
             aria-label='Primary'
-            className='n3-frame mx-auto flex h-18 max-w-360 items-center justify-between lg:h-24'
+            className='n3-frame mx-auto flex h-16 max-w-360 items-center justify-between gap-1.5 sm:h-18 sm:gap-2 lg:h-24'
           >
-            <a href='#top' aria-label='MaDMinD home' className='text-(color:--color-n3-ink) group flex items-center gap-2.5'>
-              <SyntraMark className='size-9 transition-transform duration-500 ease-out group-hover:rotate-45' />
-              <span className='text-[26px] font-medium tracking-[-0.04em]'>MaDMinD</span>
+            <a href='#top' aria-label='MaDMinD home' className='text-(color:--color-n3-ink) group flex min-w-0 shrink-0 items-center gap-1.5 min-[380px]:gap-2 sm:gap-2.5'>
+              <SyntraMark className='size-7 transition-transform duration-500 ease-out group-hover:rotate-45 min-[380px]:size-8 sm:size-9' />
+              <span className='text-[18px] font-medium tracking-[-0.04em] min-[380px]:text-[22px] sm:text-[26px]'>MaDMinD</span>
             </a>
 
             <ul className='hidden items-center gap-10 lg:flex'>
@@ -1845,7 +1858,7 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
               ))}
             </ul>
 
-            <div className='flex items-center gap-2 sm:gap-3.5'>
+            <div className='flex shrink-0 items-center gap-1 min-[380px]:gap-1.5 sm:gap-3.5'>
               <ThemeToggleButton mode={mode} onToggle={onToggleTheme} reduce={reduce} />
               <Link
                 href={authLinkHref}
@@ -1855,11 +1868,11 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
               </Link>
               <Link
                 href={primaryHref}
-                className='n3-flip bg-(color:--color-n3-nav-cta-bg) text-(color:--color-n3-nav-cta-fg) focus-visible:outline-(color:--color-n3-accent) inline-flex h-11 items-center rounded-full px-5 text-[15px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-13 sm:px-6 sm:text-[16px]'
+                className='n3-flip bg-(color:--color-n3-nav-cta-bg) text-(color:--color-n3-nav-cta-fg) focus-visible:outline-(color:--color-n3-accent) inline-flex h-10 items-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 min-[380px]:h-10.5 min-[380px]:px-3.5 min-[380px]:text-[14px] sm:h-13 sm:px-6 sm:text-[16px]'
               >
-                <FlipLabel className='gap-2'>
+                <FlipLabel className='gap-1.5 sm:gap-2'>
                   {isAuthenticated ? 'Go to Chat' : 'Get Started'}
-                  <ArrowRight className='size-4' strokeWidth={1.8} aria-hidden />
+                  <ArrowRight className='hidden size-3.5 min-[360px]:inline-block sm:size-4' strokeWidth={1.8} aria-hidden />
                 </FlipLabel>
               </Link>
               <button
@@ -1868,7 +1881,7 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
                 aria-expanded={open}
                 aria-controls='n3-mobile-menu'
                 onClick={handleMenuToggle}
-                className='text-(color:--color-n3-ink) grid size-11 place-items-center rounded-full lg:hidden'
+                className='text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) grid size-10 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-11 lg:hidden'
               >
                 {open ? <X className='size-5' strokeWidth={1.6} /> : <Menu className='size-5' strokeWidth={1.6} />}
               </button>
@@ -1883,7 +1896,7 @@ const Navbar = ({ mode, onToggleTheme, isAuthenticated, primaryHref, onExplore }
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: EASE }}
-                className='n3-frame pb-5 lg:hidden'
+                className='n3-frame pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden'
               >
                 <ul className='border-(color:--color-n3-line) flex flex-col border-t pt-2'>
                   {NAV_LINKS.map(({ label }) => (

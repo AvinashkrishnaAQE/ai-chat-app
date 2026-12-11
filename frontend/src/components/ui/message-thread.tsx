@@ -112,7 +112,7 @@ export const MessageThread = ({
           ref={contentRef}
           data-slot="message-thread-content"
           className={cn(
-            "mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6",
+            "mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 py-4 sm:gap-6 sm:px-6 sm:py-6",
             contentClassName
           )}
         >
@@ -145,7 +145,7 @@ export const MessageThreadScrollButton = ({
         type="button"
         onClick={scrollToBottom}
         className={cn(
-          "inline-flex h-8 -translate-y-full cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/50 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          "inline-flex min-h-10 -translate-y-full cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card/95 px-3.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/50 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:px-3",
           className
         )}
         {...props}
@@ -174,7 +174,7 @@ export const Message = ({
         data-slot="message"
         data-role={role}
         className={cn(
-          "group/message flex w-full items-start gap-3",
+          "group/message flex w-full items-start gap-2 sm:gap-3",
           role === "user" && "flex-row-reverse",
           role === "system" && "justify-center",
           className
@@ -196,8 +196,8 @@ export const MessageBody = ({
       data-slot="message-body"
       className={cn(
         "flex min-w-0 flex-col gap-1.5",
-        role === "user" && "max-w-[85%] items-end sm:max-w-[78%]",
-        role === "assistant" && "flex-1 items-start",
+        role === "user" && "max-w-[88%] items-end sm:max-w-[78%]",
+        role === "assistant" && "min-w-0 flex-1 items-start",
         role === "system" && "items-center",
         className
       )}
@@ -241,9 +241,9 @@ export const MessageContent = ({
     <div
       data-slot="message-content"
       className={cn(
-        "min-w-0 text-sm leading-relaxed break-words text-foreground",
+        "min-w-0 max-w-full text-sm leading-relaxed break-words [overflow-wrap:anywhere] text-foreground",
         role === "user" &&
-          "rounded-2xl rounded-ee-sm border border-border/70 bg-muted px-4 py-2.5",
+          "rounded-2xl rounded-ee-sm border border-border/70 bg-muted px-3.5 py-2.5 sm:px-4",
         role === "assistant" && "w-full bg-transparent py-0.5",
         role === "system" &&
           "rounded-full border border-border bg-card px-3 py-1 text-xs uppercase text-muted-foreground",
@@ -269,7 +269,7 @@ export const MessageActions = ({
       role="toolbar"
       aria-label="Message actions"
       className={cn(
-        "flex h-7 items-center gap-0.5 transition-opacity duration-150 motion-reduce:transition-none",
+        "flex min-h-9 items-center gap-1 transition-opacity duration-150 motion-reduce:transition-none sm:min-h-7 sm:gap-0.5",
         !alwaysVisible &&
           "pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-pressed=true]]:pointer-events-auto has-[[aria-pressed=true]]:opacity-100 has-[[data-state=copied]]:pointer-events-auto has-[[data-state=copied]]:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
         className
@@ -300,7 +300,7 @@ export const MessageAction = ({
       aria-pressed={pressed}
       title={label}
       className={cn(
-        "inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&_svg]:size-3.5",
+        "inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-7 [&_svg]:size-4 sm:[&_svg]:size-3.5",
         pressed && "bg-muted text-primary hover:bg-muted hover:text-primary",
         className
       )}
