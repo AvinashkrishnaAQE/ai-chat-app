@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={onest.variable}>
+    <html lang="en" className={onest.variable} data-scroll-behavior="smooth">
       <body style={{ margin: 0 }}>
         <ThemeRegistry>
           <AuthProvider>{children}</AuthProvider>
