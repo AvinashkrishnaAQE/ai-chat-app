@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, TextField, Typography, Alert, Link as MuiLink } from "@mui/material";
-import NextLink from "next/link";
+import { Mail, User } from "lucide-react";
 import { registerRequest } from "@/lib/api/auth";
-import GuestRoute from "@/components/auth/GuestRoute";
 import { useAuthStore } from "@/store/useAuthStore";
+import {
+  AuthField,
+  AuthInlineLink,
+  AuthPasswordField,
+  AuthShell,
+  AuthSubmitButton,
+} from "@/components/auth/AuthShell";
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
@@ -14,66 +20,90 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
     setLoading(true);
     try {
-      const data = await registerRequest(email, password, fullName || undefined);
+      const data = await registerRequest(
+        email.trim(),
+        password,
+        fullName.trim() || undefined,
+      );
       setAuth(data.user, data.access_token);
       router.replace("/chat");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create account.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <GuestRoute>
-      <Box sx={{ maxWidth: 380, mx: "auto", mt: 12, px: 2 }}>
-      <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
-        Create an account
-      </Typography>
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <TextField
-          label="Full name (optional)"
+    <AuthShell
+      eyebrow="Get started"
+      heading={
+        <>
+          Create your <span className="text-(color:--color-n3-accent)">account.</span>
+        </>
+      }
+      subtitle="Start conversations, save history, and run AI workflows."
+      navAction={{ href: "/login", label: "Log in" }}
+      error={error}
+      footer={
+        <>
+          Already have an account? <AuthInlineLink href="/login">Log in</AuthInlineLink>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <AuthField
+          id="signup-full-name"
+          label="Full name"
+          labelSuffix="(optional)"
+          icon={User}
+          type="text"
+          autoComplete="name"
+          maxLength={255}
           value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          fullWidth
+          onChange={setFullName}
+          placeholder="Your full name"
         />
-        <TextField
+
+        <AuthField
+          id="signup-email"
           label="Email"
+          icon={Mail}
           type="email"
+          autoComplete="email"
+          required
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          fullWidth
+          onChange={setEmail}
+          placeholder="you@company.com"
         />
-        <TextField
-          label="Password"
-          type="password"
-          helperText="At least 8 characters"
+
+        <AuthPasswordField
+          id="signup-password"
+          autoComplete="new-password"
+          minLength={8}
+          maxLength={72}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          fullWidth
+          onChange={setPassword}
+          placeholder="Create a password"
+          helperText="At least 8 characters"
         />
-        <Button type="submit" variant="contained" disabled={loading} fullWidth>
-          {loading ? "Creating account..." : "Sign up"}
-        </Button>
-      </Box>
-      <Typography variant="body2" sx={{ mt: 2 }}>
-        Already have an account?{" "}
-        <MuiLink component={NextLink} href="/login">
-          Log in
-        </MuiLink>
-      </Typography>
-      </Box>
-    </GuestRoute>
+
+        <AuthSubmitButton
+          loading={loading}
+          idleLabel="Sign up"
+          loadingLabel="Creating account..."
+        />
+      </form>
+    </AuthShell>
   );
 }
