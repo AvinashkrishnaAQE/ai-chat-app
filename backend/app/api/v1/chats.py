@@ -2,6 +2,7 @@ import json
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from app.core.logging import get_logger
 from app.db.session import SessionLocal, get_db
 from app.api.deps import get_current_user
 from app.models.user import User
@@ -22,6 +23,7 @@ from app.services.llm_service import (
 )
 
 router = APIRouter(prefix="/chats", tags=["chats"])
+logger = get_logger(__name__)
 
 
 def _sse_event(event: str, data: dict) -> str:
@@ -46,8 +48,11 @@ def create_chat(
 ):
     model = (payload.model if payload else None) or DEFAULT_MODEL
     if not is_valid_model(model):
+        logger.warning("chat_create_invalid_model", model=model)
         raise HTTPException(status_code=400, detail=f"Unknown model: {model}")
-    return chat_service.create_conversation(db, current_user.id, model=model)
+    conversation = chat_service.create_conversation(db, current_user.id, model=model)
+    logger.info("chat_created", conversation_id=str(conversation.id), model=model)
+    return conversation
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
@@ -102,11 +107,18 @@ async def send_message(
 
     async def event_stream():
         full_reply = ""
+        logger.info("sse_stream_started", conversation_id=conversation_id, model=model_id)
         try:
             async for chunk in stream_completion(model_id, history):
                 full_reply += chunk
                 yield _sse_event("token", {"content": chunk})
         except LLMError as e:
+            logger.warning(
+                "sse_stream_llm_error",
+                conversation_id=conversation_id,
+                model=model_id,
+                error=e.message,
+            )
             yield _sse_event("error", {"detail": e.message})
             return
 
@@ -118,10 +130,22 @@ async def send_message(
                 stream_db, conversation_id, full_reply, model_id, is_first, payload.content
             )
         except Exception:
+            logger.exception(
+                "sse_save_assistant_failed",
+                conversation_id=conversation_id,
+                model=model_id,
+            )
             yield _sse_event("error", {"detail": "Failed to save assistant response."})
             return
         finally:
             stream_db.close()
+
+        logger.info(
+            "sse_stream_completed",
+            conversation_id=conversation_id,
+            model=model_id,
+            reply_chars=len(full_reply),
+        )
 
         yield _sse_event(
             "done",
@@ -157,3 +181,4 @@ def delete_chat(
         chat_service.soft_delete_conversation(db, conversation_id, current_user.id)
     except chat_service.ChatError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
+    logger.info("chat_deleted", conversation_id=conversation_id)

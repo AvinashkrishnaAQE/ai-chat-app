@@ -2,8 +2,10 @@ import os
 from typing import AsyncGenerator
 import litellm
 from app.core.config import settings
+from app.core.logging import get_logger
 
 os.environ["OPENROUTER_API_KEY"] = settings.OPENROUTER_API_KEY
+logger = get_logger(__name__)
 
 # Curated subset — verify against https://openrouter.ai/models if any of these
 # 404, and swap the slug. This list is just data, not architecture.
@@ -52,6 +54,7 @@ async def stream_completion(
     oldest first — the caller is responsible for trimming to a sane context window.
     """
     messages = build_llm_messages(conversation_history, system_prompt=system_prompt)
+    logger.info("llm_stream_started", model=model_id, message_count=len(messages))
     try:
         response = await litellm.acompletion(
             model=f"openrouter/{model_id}",
@@ -65,12 +68,17 @@ async def stream_completion(
                 yield delta
 
     except litellm.exceptions.RateLimitError:
+        logger.warning("llm_rate_limited", model=model_id)
         raise LLMError("The model provider is rate-limiting requests right now. Please try again shortly.")
     except litellm.exceptions.ContextWindowExceededError:
+        logger.warning("llm_context_exceeded", model=model_id, message_count=len(messages))
         raise LLMError("This conversation is too long for the selected model. Try starting a new chat.")
     except litellm.exceptions.AuthenticationError:
+        logger.error("llm_auth_error", model=model_id)
         raise LLMError("Server misconfiguration: the LLM provider rejected the API key.")
     except litellm.exceptions.APIConnectionError:
+        logger.warning("llm_connection_error", model=model_id)
         raise LLMError("Couldn't reach the model provider. Please try again.")
     except Exception:
+        logger.exception("llm_unexpected_error", model=model_id)
         raise LLMError("Something went wrong generating a response. Please try again.")

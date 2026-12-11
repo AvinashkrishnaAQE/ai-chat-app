@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     FRONTEND_ORIGIN: str
     ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "auto"
     HOST: str = "127.0.0.1"
     PORT: int = 8000
     OPENROUTER_API_KEY: str

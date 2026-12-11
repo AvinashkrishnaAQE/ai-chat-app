@@ -2,7 +2,9 @@ import asyncio
 import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
+import structlog
 from app.db.session import SessionLocal
+from app.core.logging import get_logger
 from app.core.security import decode_access_token
 from app.core.config import settings
 from app.models.user import User
@@ -10,6 +12,7 @@ from app.services import chat_service
 from app.services.llm_service import stream_completion, is_valid_model, DEFAULT_MODEL, LLMError
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 AUTH_TIMEOUT_SECONDS = 10
 
@@ -18,6 +21,7 @@ AUTH_TIMEOUT_SECONDS = 10
 async def chat_websocket(websocket: WebSocket, conversation_id: str):
     origin = websocket.headers.get("origin")
     if origin != settings.FRONTEND_ORIGIN:
+        logger.warning("ws_origin_rejected", origin=origin, conversation_id=conversation_id)
         await websocket.close(code=4008, reason="Origin not allowed")
         return
 
@@ -26,18 +30,22 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
     try:
         auth_payload = await asyncio.wait_for(websocket.receive_json(), timeout=AUTH_TIMEOUT_SECONDS)
     except asyncio.TimeoutError:
+        logger.warning("ws_auth_timeout", conversation_id=conversation_id)
         await websocket.close(code=4001, reason="Authentication timeout")
         return
     except (json.JSONDecodeError, ValueError):
+        logger.warning("ws_auth_invalid_payload", conversation_id=conversation_id)
         await websocket.close(code=4002, reason="Invalid authentication payload")
         return
 
     if auth_payload.get("type") != "auth" or "token" not in auth_payload:
+        logger.warning("ws_auth_invalid_payload", conversation_id=conversation_id)
         await websocket.close(code=4002, reason="Invalid authentication payload")
         return
 
     token_payload = decode_access_token(auth_payload["token"])
     if token_payload is None:
+        logger.warning("ws_auth_token_invalid", conversation_id=conversation_id)
         await websocket.close(code=4003, reason="Invalid or expired token")
         return
 
@@ -45,15 +53,20 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
     try:
         user = db.get(User, token_payload["sub"])
         if user is None or not user.is_active:
+            logger.warning("ws_auth_user_unavailable", conversation_id=conversation_id)
             await websocket.close(code=4003, reason="Unauthorized")
             return
+
+        structlog.contextvars.bind_contextvars(user_id=str(user.id), conversation_id=conversation_id)
 
         try:
             chat_service.get_owned_conversation(db, conversation_id, user.id)
         except chat_service.ChatError:
+            logger.warning("ws_conversation_not_found")
             await websocket.close(code=4004, reason="Conversation not found")
             return
 
+        logger.info("ws_connected")
         await websocket.send_json({"type": "auth_ok"})
 
         while True:
@@ -113,6 +126,6 @@ async def chat_websocket(websocket: WebSocket, conversation_id: str):
             })
 
     except WebSocketDisconnect:
-        pass
+        logger.info("ws_disconnected")
     finally:
         db.close()

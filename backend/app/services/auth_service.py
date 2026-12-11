@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from app.core.logging import get_logger
 from app.models.user import User
 from app.models.refresh_token import RefreshToken
 from app.core.security import (
@@ -10,6 +11,8 @@ from app.core.security import (
     generate_refresh_token,
     hash_refresh_token,
 )
+
+logger = get_logger(__name__)
 
 
 class AuthError(Exception):
@@ -21,12 +24,14 @@ class AuthError(Exception):
 def register_user(db: Session, email: str, password: str, full_name: str | None) -> User:
     existing = db.scalar(select(User).where(User.email == email))
     if existing:
+        logger.warning("user_register_conflict")
         raise AuthError("An account with this email already exists.", status_code=409)
 
     user = User(email=email, hashed_password=hash_password(password), full_name=full_name)
     db.add(user)
     db.commit()
     db.refresh(user)
+    logger.info("user_registered", user_id=str(user.id))
     return user
 
 
@@ -35,9 +40,12 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
     if not user or not verify_password(password, user.hashed_password):
         # Deliberately identical message for "no such user" and "wrong password" —
         # distinguishing them lets an attacker enumerate valid emails.
+        logger.warning("user_login_failed", reason="invalid_credentials")
         raise AuthError("Invalid email or password.", status_code=401)
     if not user.is_active:
+        logger.warning("user_login_failed", user_id=str(user.id), reason="account_inactive")
         raise AuthError("This account has been deactivated.", status_code=403)
+    logger.info("user_authenticated", user_id=str(user.id))
     return user
 
 
@@ -56,11 +64,13 @@ def rotate_refresh_token(db: Session, raw_refresh: str) -> tuple[User, str, str,
     record = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
 
     if not record:
+        logger.warning("refresh_token_invalid")
         raise AuthError("Invalid session. Please log in again.", status_code=401)
 
     if record.revoked_at is not None:
         # Reuse of an already-rotated token — treat as compromise and kill every
         # active session for this user.
+        logger.warning("refresh_token_reuse_detected", user_id=str(record.user_id))
         db.query(RefreshToken).filter(
             RefreshToken.user_id == record.user_id, RefreshToken.revoked_at.is_(None)
         ).update({"revoked_at": datetime.now(timezone.utc)})
@@ -68,10 +78,12 @@ def rotate_refresh_token(db: Session, raw_refresh: str) -> tuple[User, str, str,
         raise AuthError("Session invalidated for security reasons. Please log in again.", status_code=401)
 
     if record.expires_at < datetime.now(timezone.utc):
+        logger.info("refresh_token_expired", user_id=str(record.user_id))
         raise AuthError("Session expired. Please log in again.", status_code=401)
 
     user = db.get(User, record.user_id)
     if not user or not user.is_active:
+        logger.warning("refresh_token_user_unavailable", user_id=str(record.user_id))
         raise AuthError("Account unavailable.", status_code=403)
 
     record.revoked_at = datetime.now(timezone.utc)
@@ -80,6 +92,7 @@ def rotate_refresh_token(db: Session, raw_refresh: str) -> tuple[User, str, str,
     db.add(RefreshToken(user_id=user.id, token_hash=new_hash, expires_at=new_expires))
     db.commit()
 
+    logger.info("refresh_token_rotated", user_id=str(user.id))
     return user, access_token, raw_new_refresh, new_expires
 
 
@@ -89,3 +102,4 @@ def revoke_refresh_token(db: Session, raw_refresh: str) -> None:
     if record and record.revoked_at is None:
         record.revoked_at = datetime.now(timezone.utc)
         db.commit()
+        logger.info("refresh_token_revoked", user_id=str(record.user_id))
