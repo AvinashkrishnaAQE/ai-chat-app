@@ -3,7 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.config import settings
-from app.db import DBConnection, get_db
+from app.db.pool import DBConnection, get_db
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.auth import AccessTokenResponse, UserCreate, UserLogin, UserOut

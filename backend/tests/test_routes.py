@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.db import get_db
+from app.db.pool import get_db
 from app.main import create_app
 from app.routes.v1 import chats as chats_route
 from app.services.llm_service import DEFAULT_MODEL, LLMError

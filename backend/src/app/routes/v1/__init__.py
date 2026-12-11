@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.routes.v1 import auth, chats
+from . import auth as auth, chats as chats
 
 router = APIRouter(prefix="/v1")
 router.include_router(auth.router)

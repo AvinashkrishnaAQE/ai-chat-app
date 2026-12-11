@@ -4,7 +4,7 @@ import structlog
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.db import DBConnection, get_db
+from app.db.pool import DBConnection, get_db
 from app.logger import get_logger
 from app.models.user import User
 from app.utils.security import decode_access_token

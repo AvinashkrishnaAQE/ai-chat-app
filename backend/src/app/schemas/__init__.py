@@ -1,13 +1,18 @@
 """Pydantic request and response schemas."""
 
-from app.schemas.auth import AccessTokenResponse, UserCreate, UserLogin, UserOut
-from app.schemas.chat import (
-    ConversationCreate,
-    ConversationDetail,
-    ConversationListItem,
-    MessageCreate,
-    MessageOut,
-    ModelInfo,
+from .auth import (
+    AccessTokenResponse as AccessTokenResponse,
+    UserCreate as UserCreate,
+    UserLogin as UserLogin,
+    UserOut as UserOut,
+)
+from .chat import (
+    ConversationCreate as ConversationCreate,
+    ConversationDetail as ConversationDetail,
+    ConversationListItem as ConversationListItem,
+    MessageCreate as MessageCreate,
+    MessageOut as MessageOut,
+    ModelInfo as ModelInfo,
 )
 
 __all__ = [

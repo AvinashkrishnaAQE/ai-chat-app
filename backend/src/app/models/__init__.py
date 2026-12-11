@@ -1,9 +1,15 @@
 """Domain record dataclasses mapping PostgreSQL tables."""
 
-from app.models.conversation import Conversation
-from app.models.message import Message, MessageRole
-from app.models.refresh_token import RefreshToken
-from app.models.user import User, UserRole
+from .conversation import Conversation as Conversation
+from .message import (
+    Message as Message,
+    MessageRole as MessageRole,
+)
+from .refresh_token import RefreshToken as RefreshToken
+from .user import (
+    User as User,
+    UserRole as UserRole,
+)
 
 __all__ = [
     "Conversation",

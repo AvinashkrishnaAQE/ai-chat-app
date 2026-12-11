@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.db import DBConnection, acquire_connection, get_db
+from app.db.pool import DBConnection, acquire_connection, get_db
 from app.dependencies import get_current_user
 from app.logger import get_logger
 from app.models.user import User

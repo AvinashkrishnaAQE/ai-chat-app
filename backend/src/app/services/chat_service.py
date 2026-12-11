@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from app.db import DBConnection
+from app.db.pool import DBConnection
 from app.models.conversation import Conversation
 from app.models.message import Message, MessageRole
 

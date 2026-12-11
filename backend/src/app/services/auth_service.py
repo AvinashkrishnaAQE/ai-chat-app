@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import asyncpg
 
-from app.db import DBConnection
+from app.db.pool import DBConnection
 from app.logger import get_logger
 from app.models.user import User, UserRole
 from app.utils.security import (
