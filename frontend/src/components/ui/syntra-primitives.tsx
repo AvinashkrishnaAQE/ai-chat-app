@@ -313,6 +313,12 @@ export const SYNTRA_THEME_CSS = `
   }
 }
 
+.n3-root[data-shatter-managed='true'] .n3-rise,
+.n3-root[data-shatter-managed='true'] .n3-drop,
+.n3-root[data-shatter-managed='true'] .n3-enter {
+  animation: none !important;
+}
+
 /* ---------- Core motion ---------- */
 @keyframes n3-float {
   from {

@@ -1928,9 +1928,10 @@ const motionVars = {
 
 export interface CoreHeroProps {
   defaultTheme?: 'light' | 'dark'
+  shatterManaged?: boolean
 }
 
-const CoreHeroBase = ({ defaultTheme = 'dark' }: CoreHeroProps) => {
+const CoreHeroBase = ({ defaultTheme = 'dark', shatterManaged = false }: CoreHeroProps) => {
   const mounted = useIsMounted()
   const storeMode = useThemeStore(s => s.mode)
   const toggleMode = useThemeStore(s => s.toggleMode)
@@ -1945,6 +1946,7 @@ const CoreHeroBase = ({ defaultTheme = 'dark' }: CoreHeroProps) => {
   return (
     <div
       data-theme={mode}
+      data-shatter-managed={shatterManaged ? 'true' : undefined}
       style={motionVars}
       className='n3-root n3-bg font-(family-name:--font-n3-sans) text-(color:--color-n3-ink) min-h-dvh w-full antialiased'
     >
