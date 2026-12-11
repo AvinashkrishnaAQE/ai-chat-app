@@ -269,9 +269,9 @@ export const MessageActions = ({
       role="toolbar"
       aria-label="Message actions"
       className={cn(
-        "flex items-center gap-0.5 transition-opacity duration-150 motion-reduce:transition-none",
+        "flex h-7 items-center gap-0.5 transition-opacity duration-150 motion-reduce:transition-none",
         !alwaysVisible &&
-          "h-0 overflow-hidden opacity-0 group-hover/message:h-auto group-hover/message:opacity-100 focus-within:h-auto focus-within:opacity-100 has-[[aria-pressed=true]]:h-auto has-[[aria-pressed=true]]:opacity-100 has-[[data-state=copied]]:h-auto has-[[data-state=copied]]:opacity-100 pointer-coarse:h-auto pointer-coarse:opacity-100",
+          "pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-pressed=true]]:pointer-events-auto has-[[aria-pressed=true]]:opacity-100 has-[[data-state=copied]]:pointer-events-auto has-[[data-state=copied]]:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
         className
       )}
       {...props}

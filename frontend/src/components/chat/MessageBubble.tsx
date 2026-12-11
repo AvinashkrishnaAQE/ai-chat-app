@@ -150,7 +150,7 @@ export default function MessageBubble({
               </ReactMarkdown>
             </div>
           </MessageContent>
-          <div className="flex items-center gap-1">
+          <div className="flex min-h-7 items-center gap-1">
             <MessageActions>
               <MessageCopyButton value={message.content} />
             </MessageActions>
@@ -212,7 +212,12 @@ export default function MessageBubble({
         )}
 
         {!isStreaming ? (
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex min-h-7 items-center gap-1.5">
+            {timeLabel ? (
+              <MessageTimestamp dateTime={message.created_at} className="px-0">
+                {timeLabel}
+              </MessageTimestamp>
+            ) : null}
             <MessageActions>
               <MessageCopyButton value={message.content} />
               <MessageAction
@@ -230,11 +235,6 @@ export default function MessageBubble({
                 <ThumbsDown aria-hidden />
               </MessageAction>
             </MessageActions>
-            {timeLabel ? (
-              <MessageTimestamp dateTime={message.created_at}>
-                {timeLabel}
-              </MessageTimestamp>
-            ) : null}
           </div>
         ) : null}
       </MessageBody>
