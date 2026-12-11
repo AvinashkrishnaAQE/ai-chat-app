@@ -1,9 +1,15 @@
+import sys
 from pathlib import Path
+
 import uvicorn
-from app.core.config import settings
-from app.core.logging import configure_logging
 
 BACKEND_DIR = Path(__file__).resolve().parent
+SRC_DIR = BACKEND_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from app.config import settings  # noqa: E402
+from app.logger import configure_logging  # noqa: E402
 
 
 def main() -> None:
@@ -20,8 +26,8 @@ def main() -> None:
         reload=settings.ENVIRONMENT == "development",
         access_log=False,
         log_config=None,
-        app_dir=str(BACKEND_DIR),
-        reload_dirs=[str(BACKEND_DIR / "app")],
+        app_dir=str(SRC_DIR),
+        reload_dirs=[str(SRC_DIR / "app")],
     )
 
 

@@ -1,0 +1,110 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from app.services import auth_service, chat_service
+from app.services.chat_service import ChatError
+from tests.db_helpers import create_test_db
+
+
+class TestChatService(unittest.TestCase):
+    def setUp(self):
+        self.engine, self.SessionLocal = create_test_db()
+        self.db = self.SessionLocal()
+        self.user_a = auth_service.register_user(self.db, "a@example.com", "strongpass1", "A")
+        self.user_b = auth_service.register_user(self.db, "b@example.com", "strongpass1", "B")
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def test_conversation_lifecycle_and_ownership(self):
+        c1 = chat_service.create_conversation(self.db, self.user_a.id, model="openai/gpt-6-luna")
+        c2 = chat_service.create_conversation(self.db, self.user_a.id, model="openai/gpt-6-luna")
+        other = chat_service.create_conversation(self.db, self.user_b.id, model="openai/gpt-6-luna")
+
+        # Make c2 clearly newer than c1 for deterministic ordering
+        c1.updated_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+        c2.updated_at = datetime.now(timezone.utc)
+        self.db.commit()
+
+        chats = chat_service.list_conversations(self.db, self.user_a.id)
+        self.assertEqual([c.id for c in chats], [c2.id, c1.id])
+
+        # User B cannot access User A's conversation
+        with self.assertRaises(ChatError) as ctx:
+            chat_service.get_owned_conversation(self.db, c1.id, self.user_b.id)
+        self.assertEqual(ctx.exception.status_code, 404)
+
+        # Malformed UUID returns clean 404 ChatError
+        with self.assertRaises(ChatError) as bad_id:
+            chat_service.get_owned_conversation(self.db, "not-a-uuid", self.user_a.id)
+        self.assertEqual(bad_id.exception.status_code, 404)
+
+        # Soft delete hides conversation from both get and list
+        chat_service.soft_delete_conversation(self.db, str(c1.id), self.user_a.id)
+        remaining = chat_service.list_conversations(self.db, self.user_a.id)
+        self.assertEqual([c.id for c in remaining], [c2.id])
+        self.assertEqual(other.user_id, self.user_b.id)
+
+        with self.assertRaises(ChatError):
+            chat_service.get_owned_conversation(self.db, c1.id, self.user_a.id)
+
+    def test_messages_history_and_title_update(self):
+        conv = chat_service.create_conversation(self.db, self.user_a.id, model="openai/gpt-6-luna")
+        long_prompt = "Explain quantum computing in simple terms for a beginner student please"
+
+        u1, is_first_1 = chat_service.create_user_message(self.db, conv.id, self.user_a.id, long_prompt)
+        self.assertTrue(is_first_1)
+        self.assertEqual(u1.content, long_prompt)
+
+        a1, title_1 = chat_service.save_assistant_message(
+            self.db,
+            str(conv.id),
+            "Sure! Here is a simple overview.",
+            "openai/gpt-6-luna",
+            is_first_1,
+            long_prompt,
+        )
+        self.assertEqual(title_1, long_prompt[:50])
+        self.assertEqual(a1.role.value, "assistant")
+
+        # Ensure strict ordering even when executed in sub-millisecond succession
+        u1.created_at = datetime.now(timezone.utc) - timedelta(seconds=10)
+        a1.created_at = datetime.now(timezone.utc) - timedelta(seconds=5)
+        self.db.commit()
+
+        _, is_first_2 = chat_service.create_user_message(
+            self.db, conv.id, self.user_a.id, "Follow-up question"
+        )
+        self.assertFalse(is_first_2)
+        _, title_2 = chat_service.save_assistant_message(
+            self.db,
+            conv.id,
+            "Here is the follow-up.",
+            "openai/gpt-6-luna",
+            is_first_2,
+            "Follow-up question",
+        )
+        # Title stays locked after the first message
+        self.assertEqual(title_2, long_prompt[:50])
+
+        loaded = chat_service.get_conversation_with_messages(self.db, conv.id, self.user_a.id)
+        self.assertEqual(len(loaded.loaded_messages), 4)
+        self.assertEqual(
+            [m.role.value for m in loaded.loaded_messages],
+            ["user", "assistant", "user", "assistant"],
+        )
+
+        trimmed = chat_service.get_message_history(self.db, conv.id, limit=2)
+        self.assertEqual(len(trimmed), 2)
+        self.assertEqual(
+            trimmed,
+            [
+                {"role": "user", "content": "Follow-up question"},
+                {"role": "assistant", "content": "Here is the follow-up."},
+            ],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
