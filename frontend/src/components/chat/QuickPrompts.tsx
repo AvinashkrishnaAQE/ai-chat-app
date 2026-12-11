@@ -1,34 +1,31 @@
 "use client";
 
-import { Stack, Chip } from "@mui/material";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import CodeIcon from "@mui/icons-material/Code";
-import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
+import { Code2, GraduationCap, Lightbulb, PenLine } from "lucide-react";
 import { useChatStore } from "@/store/useChatStore";
 
 const PROMPTS = [
-  { label: "Write", icon: <EditOutlinedIcon fontSize="small" />, text: "Help me write " },
-  { label: "Learn", icon: <SchoolOutlinedIcon fontSize="small" />, text: "Explain " },
-  { label: "Code", icon: <CodeIcon fontSize="small" />, text: "Help me write code that " },
-  { label: "Ideas", icon: <LightbulbOutlinedIcon fontSize="small" />, text: "Give me ideas for " },
-];
+  { label: "Write", Icon: PenLine, text: "Help me write " },
+  { label: "Learn", Icon: GraduationCap, text: "Explain " },
+  { label: "Code", Icon: Code2, text: "Help me write code that " },
+  { label: "Ideas", Icon: Lightbulb, text: "Give me ideas for " },
+] as const;
 
 export default function QuickPrompts() {
   const setDraftInput = useChatStore((s) => s.setDraftInput);
 
   return (
-    <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", justifyContent: "center", mt: 3 }}>
-      {PROMPTS.map((p) => (
-        <Chip
-          key={p.label}
-          icon={p.icon}
-          label={p.label}
-          variant="outlined"
-          onClick={() => setDraftInput(p.text)}
-          sx={{ borderColor: "divider", color: "text.primary" }}
-        />
+    <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+      {PROMPTS.map(({ label, Icon, text }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => setDraftInput(text)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Icon className="size-3.5 text-primary" strokeWidth={1.8} aria-hidden />
+          <span>{label}</span>
+        </button>
       ))}
-    </Stack>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { createTheme, ThemeOptions } from "@mui/material/styles";
 
 const shared: Partial<ThemeOptions> = {
   typography: {
-    fontFamily: '"Inter", -apple-system, sans-serif',
+    fontFamily: 'var(--font-onest), "Onest", ui-sans-serif, system-ui, sans-serif',
     button: { textTransform: "none", fontWeight: 600 },
   },
   shape: { borderRadius: 10 },
@@ -12,10 +12,10 @@ export const lightTheme = createTheme({
   ...shared,
   palette: {
     mode: "light",
-    background: { default: "#F7F7F5", paper: "#FFFFFF" },
-    text: { primary: "#1B1D22", secondary: "#6B6F76" },
-    primary: { main: "#C9822E" },
-    divider: "#E5E4E0",
+    background: { default: "#f8f7f3", paper: "#ffffff" },
+    text: { primary: "#171717", secondary: "#63605b" },
+    primary: { main: "#ff7a2f" },
+    divider: "#d9d6d0",
   },
 });
 
@@ -23,9 +23,9 @@ export const darkTheme = createTheme({
   ...shared,
   palette: {
     mode: "dark",
-    background: { default: "#15171C", paper: "#1D2027" },
-    text: { primary: "#E8E9ED", secondary: "#9A9DA6" },
-    primary: { main: "#D98E3F" },
-    divider: "#2A2D35",
+    background: { default: "#131210", paper: "#1c1a17" },
+    text: { primary: "#f3f1ec", secondary: "#a09a90" },
+    primary: { main: "#ff7a2f" },
+    divider: "#2e2a24",
   },
 });

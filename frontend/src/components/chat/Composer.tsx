@@ -1,8 +1,8 @@
 "use client";
 
-import { KeyboardEvent } from "react";
-import { Box, IconButton, InputBase } from "@mui/material";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+import { ArrowUp, Loader2 } from "lucide-react";
+import { cn } from "cn";
 import { useChatStore } from "@/store/useChatStore";
 import ModelPicker from "./ModelPicker";
 
@@ -20,9 +20,17 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
   const startingConversation = useChatStore((s) => s.startingConversation);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
 
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isLanding = variant === "landing";
+  const isBusy = isStreaming || startingConversation;
+  const canSend = draftInput.trim().length > 0 && !isBusy;
 
-  const canSend = draftInput.trim().length > 0 && !isStreaming && !startingConversation;
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [draftInput]);
 
   const submit = () => {
     if (!canSend) return;
@@ -34,56 +42,59 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submit();
     }
   };
 
-  const resolvedPlaceholder = placeholder ?? "Message the assistant...";
+  const resolvedPlaceholder = placeholder ?? "Message MaDMinD...";
 
   return (
-    <Box
-      sx={{
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 3,
-        bgcolor: "background.paper",
-        maxWidth: 760,
-        width: "100%",
-        mx: "auto",
-        overflow: "hidden",
-        boxShadow: isLanding ? 2 : "none",
-      }}
+    <div
+      className={cn(
+        "mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-elevated transition-colors focus-within:border-primary/70",
+        isLanding
+          ? "shadow-[0_12px_32px_-16px_rgb(0_0_0/0.16)] dark:shadow-[0_16px_40px_-16px_rgb(0_0_0/0.65)]"
+          : "shadow-xs"
+      )}
     >
-      <InputBase
+      <textarea
+        ref={textareaRef}
+        rows={1}
         value={draftInput}
         onChange={(e) => setDraftInput(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={resolvedPlaceholder}
-        multiline
-        maxRows={6}
-        fullWidth
         autoFocus={isLanding}
-        sx={{ px: 2, pt: isLanding ? 2 : 1.5, pb: 0.5, fontSize: isLanding ? "1rem" : "0.9375rem" }}
+        aria-label="Message prompt"
+        className={cn(
+          "chat-scroll block w-full resize-none bg-transparent px-4 text-foreground placeholder:text-muted-foreground/75 focus:outline-none",
+          isLanding ? "pt-4 pb-2 text-[15.5px]" : "pt-3 pb-1.5 text-[14.5px]"
+        )}
       />
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1, pb: 1 }}>
+      <div className="flex items-center justify-between px-2.5 pb-2.5">
         <ModelPicker />
-        <IconButton
+        <button
+          type="button"
           onClick={submit}
           disabled={!canSend}
-          sx={{
-            bgcolor: "primary.main",
-            color: "#fff",
-            "&:hover": { bgcolor: "primary.dark" },
-            "&.Mui-disabled": { bgcolor: "action.disabledBackground" },
-          }}
-          size="small"
+          aria-label={isBusy ? "Generating response" : "Send message"}
+          className={cn(
+            "inline-flex size-8 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            canSend
+              ? "cursor-pointer bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgb(255_122_47/0.65)] hover:opacity-90"
+              : "cursor-not-allowed bg-muted text-muted-foreground/60"
+          )}
         >
-          <ArrowUpwardIcon fontSize="small" />
-        </IconButton>
-      </Box>
-    </Box>
+          {isBusy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <ArrowUp className="size-4" strokeWidth={2.2} aria-hidden />
+          )}
+        </button>
+      </div>
+    </div>
   );
 }

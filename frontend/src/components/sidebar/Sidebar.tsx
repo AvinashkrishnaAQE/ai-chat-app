@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Box, IconButton, Stack, Typography, InputBase, Avatar } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import SearchIcon from "@mui/icons-material/Search";
-import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
-import LogoutIcon from "@mui/icons-material/Logout";
 import { useRouter } from "next/navigation";
+import { LogOut, Plus, Search, Trash2, X } from "lucide-react";
+import { cn } from "cn";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { logoutRequest } from "@/lib/api/auth";
 import ThemeToggle from "@/components/common/ThemeToggle";
+import { SyntraMark } from "@/components/ui/syntra-primitives";
 
-export default function Sidebar() {
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const conversations = useChatStore((s) => s.conversations);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
@@ -28,7 +31,9 @@ export default function Sidebar() {
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    if (user) loadConversations();
+    if (user) {
+      void loadConversations();
+    }
   }, [user, loadConversations]);
 
   const handleLogout = async () => {
@@ -41,7 +46,7 @@ export default function Sidebar() {
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDelete = async (e: MouseEvent, id: string) => {
     e.preventDefault();
     e.stopPropagation();
     const wasActive = id === activeConversationId;
@@ -55,87 +60,74 @@ export default function Sidebar() {
     c.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const initial = user?.email?.[0]?.toUpperCase() ?? "?";
+  const initial = (user?.full_name?.trim()[0] ?? user?.email?.[0] ?? "?").toUpperCase();
 
-  return (
-    <Box
-      sx={{
-        width: 260,
-        height: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        borderRight: "1px solid",
-        borderColor: "divider",
-        bgcolor: "background.paper",
-      }}
-    >
-      <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-        <Link href="/chat" style={{ textDecoration: "none" }}>
-          <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
-            MaDMinD
-          </Typography>
-        </Link>
-      </Box>
-
-      <Box sx={{ px: 1.5, pb: 1 }}>
+  const sidebarBody = (
+    <aside className="flex h-dvh w-[264px] shrink-0 flex-col border-r border-border bg-card text-foreground">
+      {/* Brand header */}
+      <div className="flex items-center justify-between px-4 pt-4 pb-2.5">
         <Link
           href="/chat"
-          onClick={() => clearActiveConversation()}
-          style={{ textDecoration: "none", color: "inherit", display: "block" }}
+          onClick={() => {
+            clearActiveConversation();
+            onCloseMobile?.();
+          }}
+          className="group flex items-center gap-2 text-foreground"
         >
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              px: 1,
-              py: 1,
-              borderRadius: 1,
-              cursor: "pointer",
-              color: "text.primary",
-              "&:hover": { bgcolor: "action.hover" },
-            }}
-          >
-            <AddIcon fontSize="small" />
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              New chat
-            </Typography>
-          </Box>
+          <SyntraMark className="size-6 transition-transform duration-500 ease-out group-hover:rotate-45" />
+          <span className="text-[18px] font-medium tracking-[-0.03em]">MaDMinD</span>
         </Link>
 
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            px: 1,
-            py: 0.75,
-            borderRadius: 1,
-            mt: 0.5,
+        {onCloseMobile ? (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close sidebar"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        ) : null}
+      </div>
+
+      {/* New chat + Search */}
+      <div className="space-y-1.5 px-3 pb-2">
+        <Link
+          href="/chat"
+          onClick={() => {
+            clearActiveConversation();
+            onCloseMobile?.();
           }}
+          className="flex items-center gap-2 rounded-lg border border-border/80 bg-elevated px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted"
         >
-          <SearchIcon fontSize="small" sx={{ color: "text.secondary" }} />
-          <InputBase
+          <Plus className="size-4 text-primary" strokeWidth={2} aria-hidden />
+          <span>New chat</span>
+        </Link>
+
+        <div className="flex items-center gap-2 rounded-lg border border-transparent bg-muted/60 px-2.5 py-1.5 transition-colors focus-within:border-primary/60 focus-within:bg-elevated">
+          <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <input
+            type="search"
             placeholder="Search chats..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            sx={{ fontSize: "0.875rem", flex: 1, color: "text.primary" }}
+            aria-label="Search chats"
+            className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
-        </Box>
-      </Box>
+        </div>
+      </div>
 
-      <Typography
-        variant="caption"
-        sx={{ px: 2, pt: 1, pb: 0.5, color: "text.secondary", fontWeight: 600 }}
-      >
+      {/* Recents label */}
+      <div className="px-4 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
         Recents
-      </Typography>
+      </div>
 
-      <Stack sx={{ flex: 1, overflowY: "auto", px: 1 }} spacing={0.5}>
+      {/* Conversation list */}
+      <nav aria-label="Conversations" className="chat-scroll flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
         {filteredConversations.length === 0 ? (
-          <Typography variant="body2" sx={{ px: 1.5, py: 1, color: "text.secondary" }}>
+          <p className="px-2.5 py-2 text-xs text-muted-foreground">
             {searchQuery ? "No matching chats" : "No conversations yet"}
-          </Typography>
+          </p>
         ) : (
           filteredConversations.map((c) => {
             const active = c.id === activeConversationId;
@@ -143,67 +135,76 @@ export default function Sidebar() {
               <Link
                 key={c.id}
                 href={`/q/${c.id}`}
-                style={{ textDecoration: "none", color: "inherit", display: "block" }}
+                onClick={() => onCloseMobile?.()}
+                className={cn(
+                  "group relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
+                  active
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                )}
               >
-                <Box
-                  sx={{
-                    px: 1.5,
-                    py: 1,
-                    borderRadius: 1,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    borderLeft: active ? "3px solid" : "3px solid transparent",
-                    borderLeftColor: active ? "primary.main" : "transparent",
-                    bgcolor: active ? "action.selected" : "transparent",
-                    "&:hover": { bgcolor: "action.hover" },
-                    "&:hover .delete-btn": { opacity: 1 },
-                  }}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-4 w-0.5 shrink-0 rounded-full transition-colors",
+                    active ? "bg-primary" : "bg-transparent"
+                  )}
+                />
+                <span className="flex-1 truncate text-[13.5px]">{c.title}</span>
+                <button
+                  type="button"
+                  onClick={(e) => void handleDelete(e, c.id)}
+                  aria-label={`Delete ${c.title}`}
+                  title="Delete chat"
+                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  <Typography variant="body2" noWrap color="text.primary" sx={{ flex: 1 }}>
-                    {c.title}
-                  </Typography>
-                  <IconButton
-                    className="delete-btn"
-                    size="small"
-                    onClick={(e) => handleDelete(e, c.id)}
-                    sx={{ opacity: 0, transition: "opacity 0.15s" }}
-                  >
-                    <DeleteOutlineOutlinedIcon fontSize="small" />
-                  </IconButton>
-                </Box>
+                  <Trash2 className="size-3.5" aria-hidden />
+                </button>
               </Link>
             );
           })
         )}
-      </Stack>
+      </nav>
 
-      <Box
-        sx={{
-          p: 1.5,
-          borderTop: "1px solid",
-          borderColor: "divider",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-          <Avatar sx={{ width: 28, height: 28, fontSize: "0.8125rem", bgcolor: "primary.main" }}>
+      {/* Footer */}
+      <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
             {initial}
-          </Avatar>
-          <Typography variant="body2" color="text.primary" noWrap sx={{ maxWidth: 120 }}>
-            {user?.email}
-          </Typography>
-        </Stack>
-        <Stack direction="row" spacing={0.5}>
+          </span>
+          <span className="truncate text-xs font-medium text-foreground">
+            {user?.full_name || user?.email}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
           <ThemeToggle />
-          <IconButton size="small" onClick={handleLogout} sx={{ color: "text.secondary" }}>
-            <LogoutIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-      </Box>
-    </Box>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            aria-label="Log out"
+            title="Log out"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <LogOut className="size-4" strokeWidth={1.8} aria-hidden />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+
+  return (
+    <>
+      <div className="hidden md:block">{sidebarBody}</div>
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          <div
+            aria-hidden
+            onClick={onCloseMobile}
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+          />
+          <div className="relative z-10">{sidebarBody}</div>
+        </div>
+      ) : null}
+    </>
   );
 }
