@@ -1,28 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Box, CircularProgress } from "@mui/material";
-import { useAuthStore } from "@/store/useAuthStore";
+import { RouteGuard } from "./RouteGuard";
 
+/**
+ * Restricts wrapped routes to authenticated users, redirecting guests to `/login`.
+ */
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, isBootstrapped } = useAuthStore();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isBootstrapped && !user) {
-      router.replace("/login");
-    }
-  }, [isBootstrapped, user, router]);
-
-  if (!isBootstrapped) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (!user) return null;
-  return <>{children}</>;
+  return (
+    <RouteGuard mode="protected" redirectTo="/login">
+      {children}
+    </RouteGuard>
+  );
 }

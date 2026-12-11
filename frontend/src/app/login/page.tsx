@@ -15,6 +15,7 @@ import {
 } from "motion/react";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { loginRequest } from "@/lib/api/auth";
+import GuestRoute from "@/components/auth/GuestRoute";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useThemeStore } from "@/store/useThemeStore";
 import {
@@ -89,7 +90,7 @@ export default function LoginPage() {
     try {
       const data = await loginRequest(email, password);
       setAuth(data.user, data.access_token);
-      router.push("/chat");
+      router.replace("/chat");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to log in.");
     } finally {
@@ -98,7 +99,7 @@ export default function LoginPage() {
   };
 
   return (
-    <>
+    <GuestRoute>
       <style>{SYNTRA_THEME_CSS}</style>
       <LazyMotion features={domAnimation}>
         <div
@@ -322,6 +323,6 @@ export default function LoginPage() {
           </main>
         </div>
       </LazyMotion>
-    </>
+    </GuestRoute>
   );
 }

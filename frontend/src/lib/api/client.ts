@@ -35,23 +35,33 @@ export async function apiRequest(path: string, options: RequestOptions = {}) {
   return res;
 }
 
-export async function tryRefresh(): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-    });
+let refreshPromise: Promise<boolean> | null = null;
 
-    if (!res.ok) {
+export function tryRefresh(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        useAuthStore.getState().clearAuth();
+        return false;
+      }
+
+      const data = await res.json();
+      useAuthStore.getState().setAuth(data.user, data.access_token);
+      return true;
+    } catch {
       useAuthStore.getState().clearAuth();
       return false;
+    } finally {
+      refreshPromise = null;
     }
+  })();
 
-    const data = await res.json();
-    useAuthStore.getState().setAuth(data.user, data.access_token);
-    return true;
-  } catch {
-    useAuthStore.getState().clearAuth();
-    return false;
-  }
+  return refreshPromise;
 }

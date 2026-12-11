@@ -17,6 +17,7 @@ export default function Sidebar() {
   const conversations = useChatStore((s) => s.conversations);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
+  const resetChatState = useChatStore((s) => s.resetChatState);
   const deleteConversation = useChatStore((s) => s.deleteConversation);
   const loadConversations = useChatStore((s) => s.loadConversations);
 
@@ -31,10 +32,13 @@ export default function Sidebar() {
   }, [user, loadConversations]);
 
   const handleLogout = async () => {
-    await logoutRequest();
-    clearActiveConversation();
-    clearAuth();
-    router.push("/login");
+    try {
+      await logoutRequest();
+    } finally {
+      resetChatState();
+      clearAuth();
+      router.replace("/login");
+    }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
@@ -66,7 +70,7 @@ export default function Sidebar() {
       }}
     >
       <Box sx={{ px: 2, pt: 2, pb: 1 }}>
-        <Link href="/" style={{ textDecoration: "none" }}>
+        <Link href="/chat" style={{ textDecoration: "none" }}>
           <Typography variant="subtitle1" color="text.primary" sx={{ fontWeight: 700 }}>
             MaDMinD
           </Typography>

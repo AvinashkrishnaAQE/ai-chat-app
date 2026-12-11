@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Box, Button, TextField, Typography, Alert, Link as MuiLink } from "@mui/material";
 import NextLink from "next/link";
 import { registerRequest } from "@/lib/api/auth";
+import GuestRoute from "@/components/auth/GuestRoute";
 import { useAuthStore } from "@/store/useAuthStore";
 
 export default function SignupPage() {
@@ -23,7 +24,7 @@ export default function SignupPage() {
     try {
       const data = await registerRequest(email, password, fullName || undefined);
       setAuth(data.user, data.access_token);
-      router.push("/chat");
+      router.replace("/chat");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -32,7 +33,8 @@ export default function SignupPage() {
   };
 
   return (
-    <Box sx={{ maxWidth: 380, mx: "auto", mt: 12, px: 2 }}>
+    <GuestRoute>
+      <Box sx={{ maxWidth: 380, mx: "auto", mt: 12, px: 2 }}>
       <Typography variant="h5" sx={{ fontWeight: 600, mb: 3 }}>
         Create an account
       </Typography>
@@ -71,6 +73,7 @@ export default function SignupPage() {
           Log in
         </MuiLink>
       </Typography>
-    </Box>
+      </Box>
+    </GuestRoute>
   );
 }

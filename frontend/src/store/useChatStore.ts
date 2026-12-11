@@ -25,6 +25,7 @@ interface ChatState {
   setDraftInput: (value: string) => void;
   loadConversations: () => Promise<void>;
   clearActiveConversation: () => void;
+  resetChatState: () => void;
   startNewConversation: (firstMessage?: string) => Promise<string | null>;
   selectConversation: (id: string) => Promise<void>;
   sendMessage: (content: string, options?: { skipOptimisticUserMsg?: boolean }) => Promise<void>;
@@ -83,6 +84,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
       isStreaming: false,
       loadingMessages: false,
       connectionError: null,
+    });
+  },
+
+  resetChatState: () => {
+    activeStreamController?.abort();
+    activeStreamController = null;
+    set({
+      conversations: [],
+      activeConversationId: null,
+      messagesByConversation: {},
+      streamingContent: "",
+      isStreaming: false,
+      loadingConversations: false,
+      loadingMessages: false,
+      startingConversation: false,
+      connectionError: null,
+      draftInput: "",
     });
   },
 
