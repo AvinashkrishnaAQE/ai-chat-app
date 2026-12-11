@@ -12,7 +12,7 @@ const onest = Onest({
 });
 
 export const metadata: Metadata = {
-  title: "CusT — Intelligent AI Workflow & Chat",
+  title: "MaDMinD — Intelligent AI Workflow & Chat",
   description: "Connect models, automate workflows, and chat in one intelligent workspace.",
 };
 
