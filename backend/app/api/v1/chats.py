@@ -48,10 +48,10 @@ def create_chat(
 ):
     model = (payload.model if payload else None) or DEFAULT_MODEL
     if not is_valid_model(model):
-        logger.warning("chat_create_invalid_model", model=model)
+        logger.warning("Invalid model requested", model=model)
         raise HTTPException(status_code=400, detail=f"Unknown model: {model}")
     conversation = chat_service.create_conversation(db, current_user.id, model=model)
-    logger.info("chat_created", conversation_id=str(conversation.id), model=model)
+    logger.info("Chat created", conversation_id=str(conversation.id), model=model)
     return conversation
 
 
@@ -107,14 +107,14 @@ async def send_message(
 
     async def event_stream():
         full_reply = ""
-        logger.info("sse_stream_started", conversation_id=conversation_id, model=model_id)
+        logger.info("SSE stream started", conversation_id=conversation_id, model=model_id)
         try:
             async for chunk in stream_completion(model_id, history):
                 full_reply += chunk
                 yield _sse_event("token", {"content": chunk})
         except LLMError as e:
             logger.warning(
-                "sse_stream_llm_error",
+                "SSE stream LLM error",
                 conversation_id=conversation_id,
                 model=model_id,
                 error=e.message,
@@ -131,7 +131,7 @@ async def send_message(
             )
         except Exception:
             logger.exception(
-                "sse_save_assistant_failed",
+                "Failed to save assistant reply",
                 conversation_id=conversation_id,
                 model=model_id,
             )
@@ -141,7 +141,7 @@ async def send_message(
             stream_db.close()
 
         logger.info(
-            "sse_stream_completed",
+            "SSE stream completed",
             conversation_id=conversation_id,
             model=model_id,
             reply_chars=len(full_reply),
@@ -181,4 +181,4 @@ def delete_chat(
         chat_service.soft_delete_conversation(db, conversation_id, current_user.id)
     except chat_service.ChatError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
-    logger.info("chat_deleted", conversation_id=conversation_id)
+    logger.info("Chat deleted", conversation_id=conversation_id)

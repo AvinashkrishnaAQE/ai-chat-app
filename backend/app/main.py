@@ -20,9 +20,9 @@ async def lifespan(_app: FastAPI):
         environment=settings.ENVIRONMENT,
         log_format=settings.LOG_FORMAT,
     )
-    logger.info("app_started", environment=settings.ENVIRONMENT)
+    logger.info("Server started", environment=settings.ENVIRONMENT)
     yield
-    logger.info("app_stopped")
+    logger.info("Server stopped")
 
 
 app = FastAPI(

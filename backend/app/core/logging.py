@@ -1,3 +1,5 @@
+import io
+import json
 import logging
 import sys
 import time
@@ -6,12 +8,28 @@ from typing import Any
 
 import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
-from structlog.dev import (
-    Column,
-    ConsoleRenderer,
-    KeyValueColumnFormatter,
-    LogLevelColumnFormatter,
-)
+
+_RESET = "\033[0m"
+_BOLD = "\033[1m"
+_DIM = "\033[90m"
+_CYAN = "\033[36m"
+_GREEN = "\033[32m"
+_YELLOW = "\033[33m"
+_RED = "\033[31m"
+_BLUE = "\033[34m"
+_BOLD_RED = "\033[1;31m"
+
+_LEVEL_LABELS: dict[str, tuple[str, str]] = {
+    "debug": ("DEBUG", _BLUE),
+    "info": ("INFO ", _GREEN),
+    "warning": ("WARN ", _YELLOW),
+    "error": ("ERROR", _RED),
+    "critical": ("FATAL", _BOLD_RED),
+}
+
+_LOGGER_ALIASES: dict[str, str] = {
+    "uvicorn.error": "uvicorn",
+}
 
 
 def _resolve_log_level(log_level: str) -> int:
@@ -28,62 +46,98 @@ def _should_use_json(environment: str, log_format: str) -> bool:
     return environment.strip().lower() != "development"
 
 
-def _build_console_renderer(colors: bool) -> ConsoleRenderer:
-    dim = "\033[2m" if colors else ""
-    cyan = "\033[36m" if colors else ""
-    magenta = "\033[35m" if colors else ""
-    bold = "\033[1m" if colors else ""
-    reset = "\033[0m" if colors else ""
-    level_styles = ConsoleRenderer.get_default_level_styles(colors=colors)
+def _format_value(value: Any) -> str:
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, (int, float, bool)) or value is None:
+        return json.dumps(value)
+    return str(value)
 
-    columns = [
-        Column(
-            "timestamp",
-            KeyValueColumnFormatter(
-                key_style=None,
-                value_style=dim,
-                reset_style=reset,
-                value_repr=str,
-            ),
-        ),
-        Column(
-            "level",
-            LogLevelColumnFormatter(
-                level_styles=level_styles,
-                reset_style=reset,
-                width=7,
-            ),
-        ),
-        Column(
-            "logger",
-            KeyValueColumnFormatter(
-                key_style=None,
-                value_style=cyan,
-                reset_style=reset,
-                value_repr=lambda v: f"[{v}]",
-                width=15,
-            ),
-        ),
-        Column(
-            "event",
-            KeyValueColumnFormatter(
-                key_style=None,
-                value_style=bold,
-                reset_style=reset,
-                value_repr=str,
-            ),
-        ),
-        Column(
-            "",
-            KeyValueColumnFormatter(
-                key_style=cyan,
-                value_style=magenta,
-                reset_style=reset,
-                value_repr=str,
-            ),
-        ),
-    ]
-    return ConsoleRenderer(sort_keys=False, columns=columns)
+
+class _PinoPrettyRenderer:
+    """Render structlog event dicts in a clean pino-pretty style for local development."""
+
+    def __init__(self, colors: bool) -> None:
+        self.colors = colors
+
+    def _c(self, text: str, color: str) -> str:
+        if not self.colors or not color:
+            return text
+        return f"{color}{text}{_RESET}"
+
+    def _status_color(self, status: int) -> str:
+        if status >= 500:
+            return _RED
+        if status >= 400:
+            return _YELLOW
+        if status >= 300:
+            return _CYAN
+        return _GREEN
+
+    def __call__(
+        self,
+        _logger: Any,
+        _method_name: str,
+        event_dict: structlog.types.EventDict,
+    ) -> str:
+        data = dict(event_dict)
+        timestamp = data.pop("timestamp", "")
+        level_raw = str(data.pop("level", "info")).lower()
+        logger_name = str(data.pop("logger", "app"))
+        logger_name = _LOGGER_ALIASES.get(logger_name, logger_name)
+        event = str(data.pop("event", ""))
+        exc_info = data.pop("exc_info", None)
+        exception = data.pop("exception", None)
+        stack = data.pop("stack", None)
+
+        level_label, level_color = _LEVEL_LABELS.get(
+            level_raw, (level_raw.upper().ljust(5)[:5], "")
+        )
+
+        # Render HTTP status and latency inline on the header line like pino-http.
+        http_suffix = ""
+        if logger_name == "app.http" and "status" in data:
+            status = data.pop("status")
+            duration_ms = data.pop("duration_ms", None)
+            status_str = self._c(str(status), self._status_color(int(status)))
+            if duration_ms is not None:
+                http_suffix = f" {self._c('->', _DIM)} {status_str} {self._c(f'({duration_ms}ms)', _DIM)}"
+            else:
+                http_suffix = f" {self._c('->', _DIM)} {status_str}"
+
+        ts_part = self._c(f"[{timestamp}]", _DIM) if timestamp else ""
+        lvl_part = self._c(level_label, level_color)
+        name_part = self._c(f"({logger_name})", _CYAN)
+        msg_part = self._c(event, _BOLD)
+
+        header = f"{ts_part} {lvl_part} {name_part}: {msg_part}{http_suffix}".lstrip()
+        lines = [header]
+
+        for key, value in data.items():
+            if value is None:
+                continue
+            k = self._c(key, _DIM)
+            v = _format_value(value)
+            lines.append(f"    {k}: {v}")
+
+        if stack:
+            lines.append(str(stack))
+
+        if exc_info is True:
+            exc_info = sys.exc_info()
+        elif isinstance(exc_info, BaseException):
+            exc_info = (type(exc_info), exc_info, exc_info.__traceback__)
+
+        if isinstance(exc_info, tuple) and exc_info[0] is not None:
+            buf = io.StringIO()
+            structlog.dev.plain_traceback(buf, exc_info)
+            tb = buf.getvalue().rstrip()
+            if tb:
+                lines.append(self._c(tb, _RED))
+        elif exception:
+            lines.append(self._c(str(exception).rstrip(), _RED))
+
+        return "\n".join(lines)
 
 
 def configure_logging(
@@ -124,7 +178,7 @@ def configure_logging(
     renderer: structlog.types.Processor = (
         structlog.processors.JSONRenderer()
         if use_json
-        else _build_console_renderer(colors=sys.stdout.isatty())
+        else _PinoPrettyRenderer(colors=sys.stdout.isatty())
     )
 
     formatter_processors: list[structlog.types.Processor] = [
@@ -158,6 +212,13 @@ def configure_logging(
     access_logger.handlers.clear()
     access_logger.propagate = False
     access_logger.disabled = True
+
+    # Route noisy third-party loggers cleanly without raw duplicate handlers.
+    for noisy_name in ("LiteLLM", "litellm", "watchfiles"):
+        noisy_logger = logging.getLogger(noisy_name)
+        noisy_logger.handlers.clear()
+        noisy_logger.propagate = True
+        noisy_logger.setLevel(max(level, logging.WARNING))
 
 
 def get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger:

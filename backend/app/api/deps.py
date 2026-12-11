@@ -16,17 +16,17 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
     if credentials is None:
-        logger.debug("auth_credentials_missing")
+        logger.debug("Missing bearer credentials")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
 
     payload = decode_access_token(credentials.credentials)
     if payload is None:
-        logger.warning("auth_token_invalid")
+        logger.warning("Invalid or expired access token")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
 
     user = db.get(User, payload["sub"])
     if user is None or not user.is_active:
-        logger.warning("auth_user_unavailable", user_id=str(payload["sub"]))
+        logger.warning("Token user not found or inactive", user_id=str(payload["sub"]))
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
     structlog.contextvars.bind_contextvars(user_id=str(user.id))

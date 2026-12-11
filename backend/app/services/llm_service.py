@@ -54,7 +54,7 @@ async def stream_completion(
     oldest first — the caller is responsible for trimming to a sane context window.
     """
     messages = build_llm_messages(conversation_history, system_prompt=system_prompt)
-    logger.info("llm_stream_started", model=model_id, message_count=len(messages))
+    logger.info("LLM completion started", model=model_id, message_count=len(messages))
     try:
         response = await litellm.acompletion(
             model=f"openrouter/{model_id}",
@@ -68,17 +68,17 @@ async def stream_completion(
                 yield delta
 
     except litellm.exceptions.RateLimitError:
-        logger.warning("llm_rate_limited", model=model_id)
+        logger.warning("LLM rate limited", model=model_id)
         raise LLMError("The model provider is rate-limiting requests right now. Please try again shortly.")
     except litellm.exceptions.ContextWindowExceededError:
-        logger.warning("llm_context_exceeded", model=model_id, message_count=len(messages))
+        logger.warning("LLM context window exceeded", model=model_id, message_count=len(messages))
         raise LLMError("This conversation is too long for the selected model. Try starting a new chat.")
     except litellm.exceptions.AuthenticationError:
-        logger.error("llm_auth_error", model=model_id)
+        logger.error("LLM authentication failed", model=model_id)
         raise LLMError("Server misconfiguration: the LLM provider rejected the API key.")
     except litellm.exceptions.APIConnectionError:
-        logger.warning("llm_connection_error", model=model_id)
+        logger.warning("LLM connection failed", model=model_id)
         raise LLMError("Couldn't reach the model provider. Please try again.")
     except Exception:
-        logger.exception("llm_unexpected_error", model=model_id)
+        logger.exception("LLM completion failed", model=model_id)
         raise LLMError("Something went wrong generating a response. Please try again.")
