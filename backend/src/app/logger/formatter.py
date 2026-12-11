@@ -31,8 +31,7 @@ _LOGGER_ALIASES: dict[str, str] = {
 
 def resolve_log_level(log_level: str) -> int:
     """Resolve a case-insensitive log level string, falling back to INFO."""
-    level = logging.getLevelName(log_level.upper())
-    return level if isinstance(level, int) else logging.INFO
+    return logging.getLevelNamesMapping().get(log_level.strip().upper(), logging.INFO)
 
 
 def should_use_json(environment: str, log_format: str) -> bool:

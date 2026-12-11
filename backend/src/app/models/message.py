@@ -1,12 +1,9 @@
 import enum
 import uuid
-from datetime import datetime, timezone
-
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
-
-from app.db.base import Base
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
 
 class MessageRole(str, enum.Enum):
@@ -14,24 +11,24 @@ class MessageRole(str, enum.Enum):
     assistant = "assistant"
 
 
-class Message(Base):
-    __tablename__ = "messages"
+@dataclass(slots=True)
+class Message:
+    """Domain record representing a row in the `messages` table."""
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    conversation_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("conversations.id", ondelete="CASCADE"),
-        index=True,
-        nullable=False,
-    )
-    role: Mapped[MessageRole] = mapped_column(
-        Enum(MessageRole, name="message_role", create_type=False), nullable=False
-    )
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True
-    )
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    role: MessageRole
+    content: str
+    created_at: datetime
+    model: str | None
 
-    model: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    @classmethod
+    def from_row(cls, row: Mapping[str, Any]) -> "Message":
+        return cls(
+            id=row["id"],
+            conversation_id=row["conversation_id"],
+            role=MessageRole(row["role"]),
+            content=row["content"],
+            created_at=row["created_at"],
+            model=row["model"],
+        )

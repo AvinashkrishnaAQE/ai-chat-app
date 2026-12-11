@@ -1,11 +1,12 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.db import DBConnection
 from app.models.conversation import Conversation
 from app.models.message import Message, MessageRole
+
+_CONVERSATION_COLUMNS = "id, user_id, title, created_at, updated_at, deleted_at, model"
+_MESSAGE_COLUMNS = "id, conversation_id, role, content, created_at, model"
 
 
 class ChatError(Exception):
@@ -16,98 +17,155 @@ class ChatError(Exception):
         self.status_code = status_code
 
 
-def _parse_uuid(value: uuid.UUID | str, *, error_message: str = "Conversation not found.") -> uuid.UUID:
+def _parse_uuid(
+    value: uuid.UUID | str, *, error_message: str = "Conversation not found."
+) -> uuid.UUID:
     if isinstance(value, uuid.UUID):
         return value
     try:
-        return uuid.UUID(str(value))
+        return uuid.UUID(value)
     except (ValueError, TypeError) as exc:
         raise ChatError(error_message, status_code=404) from exc
 
 
-def list_conversations(db: Session, user_id: uuid.UUID | str) -> list[Conversation]:
+async def list_conversations(
+    db: DBConnection, user_id: uuid.UUID | str
+) -> list[Conversation]:
     """List non-deleted conversations for a user ordered by latest activity."""
     owner_id = _parse_uuid(user_id, error_message="User not found.")
-    stmt = (
-        select(Conversation)
-        .where(Conversation.user_id == owner_id, Conversation.deleted_at.is_(None))
-        .order_by(Conversation.updated_at.desc())
+    rows = await db.fetch(
+        f"""
+        SELECT {_CONVERSATION_COLUMNS}
+        FROM conversations
+        WHERE user_id = $1 AND deleted_at IS NULL
+        ORDER BY updated_at DESC
+        """,
+        owner_id,
     )
-    return list(db.scalars(stmt))
+    return [Conversation.from_row(row) for row in rows]
 
 
-def create_conversation(
-    db: Session, user_id: uuid.UUID | str, model: str | None = None
+async def create_conversation(
+    db: DBConnection, user_id: uuid.UUID | str, model: str | None = None
 ) -> Conversation:
     """Create a new conversation owned by `user_id`."""
     owner_id = _parse_uuid(user_id, error_message="User not found.")
-    conversation = Conversation(user_id=owner_id, model=model)
-    db.add(conversation)
-    db.commit()
-    db.refresh(conversation)
-    return conversation
+    now = datetime.now(timezone.utc)
+    row = await db.fetchrow(
+        f"""
+        INSERT INTO conversations (id, user_id, title, created_at, updated_at, model)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING {_CONVERSATION_COLUMNS}
+        """,
+        uuid.uuid4(),
+        owner_id,
+        "New chat",
+        now,
+        now,
+        model,
+    )
+    if row is None:
+        raise RuntimeError("Failed to create conversation record.")
+    return Conversation.from_row(row)
 
 
-def get_owned_conversation(
-    db: Session, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
+async def get_owned_conversation(
+    db: DBConnection, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
 ) -> Conversation:
     """Fetch an active conversation verifying ownership."""
     conv_id = _parse_uuid(conversation_id)
     owner_id = _parse_uuid(user_id, error_message="User not found.")
-    conversation = db.get(Conversation, conv_id)
-    if not conversation or conversation.user_id != owner_id or conversation.deleted_at is not None:
+    row = await db.fetchrow(
+        f"""
+        SELECT {_CONVERSATION_COLUMNS}
+        FROM conversations
+        WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+        """,
+        conv_id,
+        owner_id,
+    )
+    if row is None:
         raise ChatError("Conversation not found.", status_code=404)
-    return conversation
+    if row is None:
+        raise RuntimeError("Failed to create conversation record.")
+    return Conversation.from_row(row)
 
 
-def get_conversation_with_messages(
-    db: Session, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
+async def get_conversation_with_messages(
+    db: DBConnection, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
 ) -> Conversation:
     """Fetch an owned conversation along with its messages ordered oldest first."""
-    conversation = get_owned_conversation(db, conversation_id, user_id)
-    stmt = (
-        select(Message)
-        .where(Message.conversation_id == conversation.id)
-        .order_by(Message.created_at.asc())
+    conversation = await get_owned_conversation(db, conversation_id, user_id)
+    rows = await db.fetch(
+        f"""
+        SELECT {_MESSAGE_COLUMNS}
+        FROM messages
+        WHERE conversation_id = $1
+        ORDER BY created_at ASC
+        """,
+        conversation.id,
     )
-    conversation.loaded_messages = list(db.scalars(stmt))
+    conversation.loaded_messages = [Message.from_row(row) for row in rows]
     return conversation
 
 
-def get_message_history(
-    db: Session, conversation_id: uuid.UUID | str, limit: int = 20
-) -> list[dict]:
+async def get_message_history(
+    db: DBConnection, conversation_id: uuid.UUID | str, limit: int = 20
+) -> list[dict[str, str]]:
     """Return recent history formatted for the LLM call, trimmed to `limit` messages."""
     conv_id = _parse_uuid(conversation_id)
-    stmt = (
-        select(Message)
-        .where(Message.conversation_id == conv_id)
-        .order_by(Message.created_at.desc())
-        .limit(limit)
+    rows = await db.fetch(
+        """
+        SELECT role, content
+        FROM messages
+        WHERE conversation_id = $1
+        ORDER BY created_at DESC
+        LIMIT $2
+        """,
+        conv_id,
+        limit,
     )
-    rows = list(db.scalars(stmt))[::-1]
-    return [{"role": m.role.value, "content": m.content} for m in rows]
+    return [
+        {"role": str(row["role"]), "content": row["content"]} for row in reversed(rows)
+    ]
 
 
-def create_user_message(
-    db: Session, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str, content: str
+async def create_user_message(
+    db: DBConnection,
+    conversation_id: uuid.UUID | str,
+    user_id: uuid.UUID | str,
+    content: str,
 ) -> tuple[Message, bool]:
     """Persist a user prompt and report whether it is the conversation's first message."""
-    conversation = get_owned_conversation(db, conversation_id, user_id)
-    is_first_message = (
-        db.scalar(select(Message).where(Message.conversation_id == conversation.id)) is None
-    )
-    user_message = Message(
-        conversation_id=conversation.id, role=MessageRole.user, content=content
-    )
-    db.add(user_message)
-    db.commit()
-    db.refresh(user_message)
-    return user_message, is_first_message
+    conversation = await get_owned_conversation(db, conversation_id, user_id)
+    now = datetime.now(timezone.utc)
+
+    async with db.transaction():
+        existing = await db.fetchval(
+            "SELECT 1 FROM messages WHERE conversation_id = $1 LIMIT 1",
+            conversation.id,
+        )
+        is_first_message = existing is None
+        row = await db.fetchrow(
+            f"""
+            INSERT INTO messages (id, conversation_id, role, content, created_at, model)
+            VALUES ($1, $2, $3, $4, $5, NULL)
+            RETURNING {_MESSAGE_COLUMNS}
+            """,
+            uuid.uuid4(),
+            conversation.id,
+            MessageRole.user.value,
+            content,
+            now,
+        )
+
+    if row is None:
+        raise RuntimeError("Failed to create user message record.")
+    return Message.from_row(row), is_first_message
 
 
-def save_assistant_message(
-    db: Session,
+async def save_assistant_message(
+    db: DBConnection,
     conversation_id: uuid.UUID | str,
     content: str,
     model: str,
@@ -116,32 +174,61 @@ def save_assistant_message(
 ) -> tuple[Message, str]:
     """Persist an assistant reply and update conversation title/model metadata."""
     conv_id = _parse_uuid(conversation_id)
-    conversation = db.get(Conversation, conv_id)
-    if not conversation:
-        raise ChatError("Conversation not found.", status_code=404)
+    now = datetime.now(timezone.utc)
+    new_title = user_content[:50] if is_first_message else None
 
-    assistant_message = Message(
-        conversation_id=conversation.id,
-        role=MessageRole.assistant,
-        content=content,
-        model=model,
-    )
-    db.add(assistant_message)
+    async with db.transaction():
+        msg_row = await db.fetchrow(
+            f"""
+            INSERT INTO messages (id, conversation_id, role, content, created_at, model)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING {_MESSAGE_COLUMNS}
+            """,
+            uuid.uuid4(),
+            conv_id,
+            MessageRole.assistant.value,
+            content,
+            now,
+            model,
+        )
+        conv_row = await db.fetchrow(
+            """
+            UPDATE conversations
+            SET title = COALESCE($1, title),
+                model = $2,
+                updated_at = $3
+            WHERE id = $4
+            RETURNING title
+            """,
+            new_title,
+            model,
+            now,
+            conv_id,
+        )
+        if conv_row is None:
+            raise ChatError("Conversation not found.", status_code=404)
 
-    if is_first_message:
-        conversation.title = user_content[:50]
-    conversation.model = model
-    conversation.updated_at = datetime.now(timezone.utc)
-
-    db.commit()
-    db.refresh(assistant_message)
-    return assistant_message, conversation.title
+    if msg_row is None:
+        raise RuntimeError("Failed to create assistant message record.")
+    return Message.from_row(msg_row), conv_row["title"]
 
 
-def soft_delete_conversation(
-    db: Session, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
+async def soft_delete_conversation(
+    db: DBConnection, conversation_id: uuid.UUID | str, user_id: uuid.UUID | str
 ) -> None:
     """Soft-delete an owned conversation by setting `deleted_at`."""
-    conversation = get_owned_conversation(db, conversation_id, user_id)
-    conversation.deleted_at = datetime.now(timezone.utc)
-    db.commit()
+    conv_id = _parse_uuid(conversation_id)
+    owner_id = _parse_uuid(user_id, error_message="User not found.")
+    deleted_id = await db.fetchval(
+        """
+        UPDATE conversations
+        SET deleted_at = $1
+        WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
+        RETURNING id
+        """,
+        datetime.now(timezone.utc),
+        conv_id,
+        owner_id,
+    )
+    if deleted_id is None:
+        raise ChatError("Conversation not found.", status_code=404)

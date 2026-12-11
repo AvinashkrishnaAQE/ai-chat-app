@@ -1,29 +1,34 @@
 import uuid
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import DateTime, ForeignKey, String
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
-
-from app.db.base import Base
+if TYPE_CHECKING:
+    from app.models.message import Message
 
 
-class Conversation(Base):
-    __tablename__ = "conversations"
+@dataclass(slots=True)
+class Conversation:
+    """Domain record representing a row in the `conversations` table."""
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
-    )
-    title: Mapped[str] = mapped_column(String(255), nullable=False, default="New chat")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
-    )
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    id: uuid.UUID
+    user_id: uuid.UUID
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    deleted_at: datetime | None
+    model: str | None
+    loaded_messages: list["Message"] = field(default_factory=list)
 
-    model: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    @classmethod
+    def from_row(cls, row: Mapping[str, Any]) -> "Conversation":
+        return cls(
+            id=row["id"],
+            user_id=row["user_id"],
+            title=row["title"],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+            deleted_at=row["deleted_at"],
+            model=row["model"],
+        )

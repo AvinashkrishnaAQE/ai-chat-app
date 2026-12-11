@@ -5,7 +5,12 @@ import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.logger import PinoPrettyRenderer, RequestLoggingMiddleware, configure_logging, get_logger
+from app.logger import (
+    PinoPrettyRenderer,
+    RequestLoggingMiddleware,
+    configure_logging,
+    get_logger,
+)
 from app.logger.formatter import format_log_value, resolve_log_level, should_use_json
 
 
@@ -43,18 +48,24 @@ class TestLogger(unittest.TestCase):
                 "optional_empty": None,
             },
         )
-        self.assertIn("[12:00:00] INFO  (app.http): GET /health -> 200 (1.25ms)", rendered)
+        self.assertIn(
+            "[12:00:00] INFO  (app.http): GET /health -> 200 (1.25ms)", rendered
+        )
         self.assertIn('request_id: "abc123"', rendered)
         self.assertNotIn("optional_empty", rendered)
 
     def test_configure_logging_and_get_logger(self):
-        configure_logging(log_level="DEBUG", environment="production", log_format="json")
+        configure_logging(
+            log_level="DEBUG", environment="production", log_format="json"
+        )
         self.assertEqual(logging.getLogger().level, logging.DEBUG)
         self.assertTrue(logging.getLogger("uvicorn.access").disabled)
         self.assertIsNotNone(get_logger("tests.logger"))
 
         # Restore quiet INFO default for subsequent tests
-        configure_logging(log_level="WARNING", environment="development", log_format="console")
+        configure_logging(
+            log_level="WARNING", environment="development", log_format="console"
+        )
 
     def test_request_logging_middleware_propagates_and_generates_request_id(self):
         mini_app = FastAPI()

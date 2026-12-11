@@ -43,7 +43,9 @@ class ConversationCreate(BaseModel):
 
 class MessageCreate(BaseModel):
     content: str = Field(..., min_length=1, description="User prompt text")
-    model: str | None = Field(default=None, description="Model ID to use for completion")
+    model: str | None = Field(
+        default=None, description="Model ID to use for completion"
+    )
 
     @field_validator("content")
     @classmethod

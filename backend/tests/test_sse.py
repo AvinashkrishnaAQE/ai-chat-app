@@ -11,7 +11,9 @@ class TestSSEUtils(unittest.TestCase):
         self.assertTrue(frame.endswith("\n\n"))
 
         data_line = frame.splitlines()[1]
-        self.assertEqual(json.loads(data_line.removeprefix("data: ")), {"content": "hello"})
+        self.assertEqual(
+            json.loads(data_line.removeprefix("data: ")), {"content": "hello"}
+        )
 
 
 if __name__ == "__main__":

@@ -1,10 +1,12 @@
 import json
 import unittest
+from contextlib import asynccontextmanager
+from typing import override
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.db.session import get_db
+from app.db import get_db
 from app.main import create_app
 from app.routes.v1 import chats as chats_route
 from app.services.llm_service import DEFAULT_MODEL, LLMError
@@ -12,28 +14,34 @@ from tests.db_helpers import create_test_db
 
 
 class TestAPIRoutes(unittest.TestCase):
+    @override
     def setUp(self):
-        self.engine, self.SessionLocal = create_test_db()
+        self.db = create_test_db()
         self.app = create_app()
 
-        def override_get_db():
-            db = self.SessionLocal()
-            try:
-                yield db
-            finally:
-                db.close()
+        async def override_get_db():
+            yield self.db
+
+        @asynccontextmanager
+        async def override_acquire_connection():
+            yield self.db
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.session_patcher = patch.object(chats_route, "SessionLocal", self.SessionLocal)
-        self.session_patcher.start()
+        self.acquire_patcher = patch.object(
+            chats_route, "acquire_connection", override_acquire_connection
+        )
+        self.acquire_patcher.start()
         self.client = TestClient(self.app)
 
+    @override
     def tearDown(self):
-        self.session_patcher.stop()
+        self.acquire_patcher.stop()
         self.app.dependency_overrides.clear()
-        self.engine.dispose()
+        self.db.close()
 
-    def _register(self, email: str = "user@example.com", password: str = "password123") -> str:
+    def _register(
+        self, email: str = "user@example.com", password: str = "password123"
+    ) -> str:
         resp = self.client.post(
             "/api/v1/auth/register",
             json={"email": email, "password": password, "full_name": "Test User"},
@@ -52,7 +60,11 @@ class TestAPIRoutes(unittest.TestCase):
 
         reg = self.client.post(
             "/api/v1/auth/register",
-            json={"email": "alex@example.com", "password": "password123", "full_name": "Alex"},
+            json={
+                "email": "alex@example.com",
+                "password": "password123",
+                "full_name": "Alex",
+            },
         )
         self.assertEqual(reg.status_code, 201)
         reg_body = reg.json()
@@ -82,7 +94,9 @@ class TestAPIRoutes(unittest.TestCase):
         self.assertEqual(login.status_code, 200)
         token = login.json()["access_token"]
 
-        me = self.client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        me = self.client.get(
+            "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+        )
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.json()["email"], "alex@example.com")
 
@@ -123,11 +137,22 @@ class TestAPIRoutes(unittest.TestCase):
         self.assertEqual([c["id"] for c in listing.json()], [conv_id])
 
         # Cross-user access denied (404)
-        self.assertEqual(self.client.get(f"/api/v1/chats/{conv_id}", headers=headers_b).status_code, 404)
-        self.assertEqual(self.client.delete(f"/api/v1/chats/{conv_id}", headers=headers_b).status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/api/v1/chats/{conv_id}", headers=headers_b).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(
+                f"/api/v1/chats/{conv_id}", headers=headers_b
+            ).status_code,
+            404,
+        )
 
         # Invalid UUID returns 404 instead of 500
-        self.assertEqual(self.client.get("/api/v1/chats/not-a-uuid", headers=headers_a).status_code, 404)
+        self.assertEqual(
+            self.client.get("/api/v1/chats/not-a-uuid", headers=headers_a).status_code,
+            404,
+        )
 
         deleted = self.client.delete(f"/api/v1/chats/{conv_id}", headers=headers_a)
         self.assertEqual(deleted.status_code, 204)
@@ -136,7 +161,9 @@ class TestAPIRoutes(unittest.TestCase):
     def test_send_message_sse_stream_and_error_handling(self):
         token = self._register("stream@example.com")
         headers = {"Authorization": f"Bearer {token}"}
-        conv_id = self.client.post("/api/v1/chats", json={}, headers=headers).json()["id"]
+        conv_id = self.client.post("/api/v1/chats", json={}, headers=headers).json()[
+            "id"
+        ]
 
         async def fake_stream_ok(_model_id, _history):
             yield "Hello "
@@ -169,7 +196,9 @@ class TestAPIRoutes(unittest.TestCase):
             raise LLMError("Provider unavailable")
             yield  # pragma: no cover
 
-        with patch.object(chats_route, "stream_completion", side_effect=fake_stream_fail):
+        with patch.object(
+            chats_route, "stream_completion", side_effect=fake_stream_fail
+        ):
             err_resp = self.client.post(
                 f"/api/v1/chats/{conv_id}/messages",
                 json={"content": "Trigger error"},
@@ -205,7 +234,10 @@ class TestAPIRoutes(unittest.TestCase):
         from app.routes.v1 import ws_chat
 
         self.assertTrue(
-            any(route.path == "/ws/chats/{conversation_id}" for route in ws_chat.router.routes)
+            any(
+                getattr(route, "path", None) == "/ws/chats/{conversation_id}"
+                for route in ws_chat.router.routes
+            )
         )
 
 

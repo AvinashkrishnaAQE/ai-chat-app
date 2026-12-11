@@ -39,18 +39,22 @@ class LLMError(Exception):
 
 
 def build_llm_messages(
-    conversation_history: list[dict], system_prompt: str | None = None
-) -> list[dict]:
+    conversation_history: list[dict[str, str]], system_prompt: str | None = None
+) -> list[dict[str, str]]:
     """Prepend the configured system prompt without mutating the caller's history."""
-    prompt = (settings.SYSTEM_PROMPT if system_prompt is None else system_prompt).strip()
-    if not prompt or (conversation_history and conversation_history[0].get("role") == "system"):
+    prompt = (
+        settings.SYSTEM_PROMPT if system_prompt is None else system_prompt
+    ).strip()
+    if not prompt or (
+        conversation_history and conversation_history[0].get("role") == "system"
+    ):
         return list(conversation_history)
     return [{"role": "system", "content": prompt}, *conversation_history]
 
 
 async def stream_completion(
     model_id: str,
-    conversation_history: list[dict],
+    conversation_history: list[dict[str, str]],
     system_prompt: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """Stream text deltas from OpenRouter via LiteLLM for the given conversation history."""
@@ -74,13 +78,17 @@ async def stream_completion(
             "The model provider is rate-limiting requests right now. Please try again shortly."
         )
     except litellm.exceptions.ContextWindowExceededError:
-        logger.warning("LLM context window exceeded", model=model_id, message_count=len(messages))
+        logger.warning(
+            "LLM context window exceeded", model=model_id, message_count=len(messages)
+        )
         raise LLMError(
             "This conversation is too long for the selected model. Try starting a new chat."
         )
     except litellm.exceptions.AuthenticationError:
         logger.error("LLM authentication failed", model=model_id)
-        raise LLMError("Server misconfiguration: the LLM provider rejected the API key.")
+        raise LLMError(
+            "Server misconfiguration: the LLM provider rejected the API key."
+        )
     except litellm.exceptions.APIConnectionError:
         logger.warning("LLM connection failed", model=model_id)
         raise LLMError("Couldn't reach the model provider. Please try again.")

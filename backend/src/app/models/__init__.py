@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models."""
+"""Domain record dataclasses mapping PostgreSQL tables."""
 
 from app.models.conversation import Conversation
 from app.models.message import Message, MessageRole

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.db import close_db_pool, init_db_pool
 from app.logger import RequestLoggingMiddleware, configure_logging, get_logger
 from app.routes import api_router, health_router
 
@@ -22,9 +23,13 @@ async def lifespan(_app: FastAPI):
         environment=settings.ENVIRONMENT,
         log_format=settings.LOG_FORMAT,
     )
+    await init_db_pool()
     logger.info("Server started", environment=settings.ENVIRONMENT)
-    yield
-    logger.info("Server stopped")
+    try:
+        yield
+    finally:
+        await close_db_pool()
+        logger.info("Server stopped")
 
 
 def create_app() -> FastAPI:

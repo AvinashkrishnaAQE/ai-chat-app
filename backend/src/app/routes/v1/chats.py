@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
 
-from app.db.session import SessionLocal, get_db
+from app.db import DBConnection, acquire_connection, get_db
 from app.dependencies import get_current_user
 from app.logger import get_logger
 from app.models.user import User
@@ -33,33 +32,38 @@ def list_models():
 
 
 @router.get("", response_model=list[ConversationListItem])
-def list_chats(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return chat_service.list_conversations(db, current_user.id)
+async def list_chats(
+    current_user: User = Depends(get_current_user),
+    db: DBConnection = Depends(get_db),
+):
+    return await chat_service.list_conversations(db, current_user.id)
 
 
 @router.post("", response_model=ConversationListItem, status_code=201)
-def create_chat(
+async def create_chat(
     payload: ConversationCreate | None = Body(default=None),
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: DBConnection = Depends(get_db),
 ):
     model = (payload.model if payload else None) or DEFAULT_MODEL
     if not is_valid_model(model):
         logger.warning("Invalid model requested", model=model)
         raise HTTPException(status_code=400, detail=f"Unknown model: {model}")
-    conversation = chat_service.create_conversation(db, current_user.id, model=model)
+    conversation = await chat_service.create_conversation(
+        db, current_user.id, model=model
+    )
     logger.info("Chat created", conversation_id=str(conversation.id), model=model)
     return conversation
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
-def get_chat(
+async def get_chat(
     conversation_id: str,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: DBConnection = Depends(get_db),
 ):
     try:
-        conversation = chat_service.get_conversation_with_messages(
+        conversation = await chat_service.get_conversation_with_messages(
             db, conversation_id, current_user.id
         )
     except chat_service.ChatError as e:
@@ -89,24 +93,26 @@ async def send_message(
     conversation_id: str,
     payload: MessageCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: DBConnection = Depends(get_db),
 ):
     model_id = payload.model or DEFAULT_MODEL
     if not is_valid_model(model_id):
         raise HTTPException(status_code=400, detail=f"Unknown model: {model_id}")
 
     try:
-        _, is_first = chat_service.create_user_message(
+        _, is_first = await chat_service.create_user_message(
             db, conversation_id, current_user.id, payload.content
         )
     except chat_service.ChatError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
 
-    history = chat_service.get_message_history(db, conversation_id)
+    history = await chat_service.get_message_history(db, conversation_id)
 
     async def event_stream():
         full_reply = ""
-        logger.info("SSE stream started", conversation_id=conversation_id, model=model_id)
+        logger.info(
+            "SSE stream started", conversation_id=conversation_id, model=model_id
+        )
         try:
             async for chunk in stream_completion(model_id, history):
                 full_reply += chunk
@@ -121,23 +127,30 @@ async def send_message(
             yield format_sse_event("error", {"detail": e.message})
             return
 
-        # Open a dedicated session because FastAPI closes request-scoped Depends(get_db)
-        # before StreamingResponse finishes iterating.
-        stream_db = SessionLocal()
+        # Acquire a fresh pooled connection because FastAPI closes request-scoped
+        # Depends(get_db) before StreamingResponse finishes iterating.
         try:
-            assistant_message, conversation_title = chat_service.save_assistant_message(
-                stream_db, conversation_id, full_reply, model_id, is_first, payload.content
-            )
+            async with acquire_connection() as stream_db:
+                assistant_message, conversation_title = (
+                    await chat_service.save_assistant_message(
+                        stream_db,
+                        conversation_id,
+                        full_reply,
+                        model_id,
+                        is_first,
+                        payload.content,
+                    )
+                )
         except Exception:
             logger.exception(
                 "Failed to save assistant reply",
                 conversation_id=conversation_id,
                 model=model_id,
             )
-            yield format_sse_event("error", {"detail": "Failed to save assistant response."})
+            yield format_sse_event(
+                "error", {"detail": "Failed to save assistant response."}
+            )
             return
-        finally:
-            stream_db.close()
 
         logger.info(
             "SSE stream completed",
@@ -171,13 +184,15 @@ async def send_message(
 
 
 @router.delete("/{conversation_id}", status_code=204)
-def delete_chat(
+async def delete_chat(
     conversation_id: str,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: DBConnection = Depends(get_db),
 ):
     try:
-        chat_service.soft_delete_conversation(db, conversation_id, current_user.id)
+        await chat_service.soft_delete_conversation(
+            db, conversation_id, current_user.id
+        )
     except chat_service.ChatError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
     logger.info("Chat deleted", conversation_id=conversation_id)

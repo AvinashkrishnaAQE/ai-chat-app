@@ -1,5 +1,6 @@
 import unittest
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import litellm
@@ -14,7 +15,7 @@ from app.services.llm_service import (
 
 
 class _AsyncChunkIter:
-    def __init__(self, chunks):
+    def __init__(self, chunks: list[Any]) -> None:
         self._iter = iter(chunks)
 
     def __aiter__(self):
@@ -27,8 +28,10 @@ class _AsyncChunkIter:
             raise StopAsyncIteration from exc
 
 
-def _make_chunk(content):
-    return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content))])
+def _make_chunk(content: str | None) -> SimpleNamespace:
+    return SimpleNamespace(
+        choices=[SimpleNamespace(delta=SimpleNamespace(content=content))]
+    )
 
 
 class TestLLMService(unittest.IsolatedAsyncioTestCase):
@@ -54,10 +57,17 @@ class TestLLMService(unittest.IsolatedAsyncioTestCase):
 
         # Existing leading system message is not duplicated
         with_system = [{"role": "system", "content": "Custom"}, *history]
-        self.assertEqual(build_llm_messages(with_system, system_prompt="Ignored"), with_system)
+        self.assertEqual(
+            build_llm_messages(with_system, system_prompt="Ignored"), with_system
+        )
 
     async def test_stream_completion_yields_non_empty_deltas(self):
-        chunks = [_make_chunk("Hello"), _make_chunk(None), _make_chunk(""), _make_chunk(" world")]
+        chunks = [
+            _make_chunk("Hello"),
+            _make_chunk(None),
+            _make_chunk(""),
+            _make_chunk(" world"),
+        ]
         mock_acompletion = AsyncMock(return_value=_AsyncChunkIter(chunks))
 
         with patch("app.services.llm_service.litellm.acompletion", mock_acompletion):

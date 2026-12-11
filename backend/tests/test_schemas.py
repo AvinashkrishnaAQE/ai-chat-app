@@ -8,7 +8,9 @@ from app.schemas.chat import MessageCreate
 
 class TestSchemas(unittest.TestCase):
     def test_user_create_password_bounds(self):
-        user = UserCreate(email="user@example.com", password="password123", full_name="Alice")
+        user = UserCreate(
+            email="user@example.com", password="password123", full_name="Alice"
+        )
         self.assertEqual(user.email, "user@example.com")
 
         with self.assertRaises(ValidationError):

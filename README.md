@@ -1,13 +1,13 @@
 # MaDMinD — AI Chat App
 
-Full-stack AI chat workspace built with **Next.js (App Router)**, **Tailwind CSS**, and **Motion** on the frontend, paired with a **FastAPI**, **SQLAlchemy**, and **LiteLLM / OpenRouter** backend featuring JWT authentication, rotating `HttpOnly` refresh cookies, structured logging, and Server-Sent Events (SSE) streaming.
+Full-stack AI chat workspace built with **Next.js (App Router)**, **Tailwind CSS**, and **Motion** on the frontend, paired with a **FastAPI**, **`asyncpg` (direct PostgreSQL)**, and **LiteLLM / OpenRouter** backend featuring JWT authentication, rotating `HttpOnly` refresh cookies, structured logging, and Server-Sent Events (SSE) streaming.
 
 ---
 
 ## Tech Stack
 
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion, Zustand, Lucide icons, React Markdown
-- **Backend:** FastAPI, Uvicorn, SQLAlchemy 2, PostgreSQL (`psycopg2-binary`), Pydantic v2 / `pydantic-settings`, LiteLLM (OpenRouter), `python-jose`, `passlib` (`bcrypt`), `structlog`
+- **Backend:** FastAPI, Uvicorn, PostgreSQL (`asyncpg`), Pydantic v2 / `pydantic-settings`, LiteLLM (OpenRouter), `python-jose`, `passlib` (`bcrypt`), `structlog`
 - **Testing:** Python `unittest` + FastAPI `TestClient` (in-memory SQLite + mocked LLM streams)
 
 ---
@@ -50,15 +50,16 @@ ai-chat-app/
 │   │       ├── schemas/             # Pydantic request/response schemas
 │   │       │   ├── auth.py
 │   │       │   └── chat.py
-│   │       ├── models/              # SQLAlchemy ORM models
+│   │       ├── models/              # Typed domain dataclasses & enums
 │   │       │   ├── __init__.py
 │   │       │   ├── conversation.py
 │   │       │   ├── message.py
 │   │       │   ├── refresh_token.py
 │   │       │   └── user.py
-│   │       ├── db/                  # SQLAlchemy engine, DeclarativeBase, session dependency
-│   │       │   ├── base.py
-│   │       │   └── session.py
+│   │       ├── db/                  # asyncpg connection pool and canonical Postgres schema
+│   │       │   ├── __init__.py
+│   │       │   ├── pool.py
+│   │       │   └── schema.sql
 │   │       └── utils/               # Cross-cutting pure utilities
 │   │           ├── security.py      # bcrypt hashing, JWT access tokens, refresh token hashes
 │   │           └── sse.py           # format_sse_event() serializer
@@ -67,6 +68,7 @@ ai-chat-app/
 │       ├── test_auth_service.py
 │       ├── test_chat_service.py
 │       ├── test_config.py
+│       ├── test_db.py
 │       ├── test_llm_service.py
 │       ├── test_logger.py
 │       ├── test_routes.py
@@ -131,6 +133,9 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+
+# Apply database schema on a fresh PostgreSQL database if needed:
+# psql "$DATABASE_URL" -f src/app/db/schema.sql
 
 # Configure backend/.env.local, then start the server:
 python main.py

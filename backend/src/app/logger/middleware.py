@@ -22,8 +22,12 @@ class RequestLoggingMiddleware:
 
         structlog.contextvars.clear_contextvars()
         headers = dict(scope.get("headers") or [])
-        incoming_request_id = headers.get(b"x-request-id", b"").decode("latin-1").strip()
-        request_id = incoming_request_id[:64] if incoming_request_id else uuid.uuid4().hex[:8]
+        incoming_request_id = (
+            headers.get(b"x-request-id", b"").decode("latin-1").strip()
+        )
+        request_id = (
+            incoming_request_id[:64] if incoming_request_id else uuid.uuid4().hex[:8]
+        )
 
         path = scope.get("path", "")
         bind_kwargs: dict[str, Any] = {"request_id": request_id}
