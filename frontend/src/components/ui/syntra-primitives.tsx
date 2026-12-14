@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode, SVGProps } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import { Moon, Sun } from 'lucide-react'
@@ -512,17 +512,21 @@ export const SyntraLeaves = ({ fill, fades = false, stroke }: SyntraLeavesProps)
   </>
 )
 
-export const SyntraMark = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox='-27 -27 54 54' aria-hidden {...props}>
-    <defs>
-      <linearGradient id='n3-mark' x1='0' y1='0' x2='1' y2='1'>
-        <stop offset='0' stopColor='#FF9A5C' />
-        <stop offset='1' stopColor='#FF7A2F' />
-      </linearGradient>
-    </defs>
-    <SyntraLeaves fill='url(#n3-mark)' fades />
-  </svg>
-)
+export const SyntraMark = (props: SVGProps<SVGSVGElement>) => {
+  const gradId = `n3-mark-${useId().replace(/[^\w-]/g, '')}`
+
+  return (
+    <svg viewBox='-27 -27 54 54' aria-hidden {...props}>
+      <defs>
+        <linearGradient id={gradId} x1='0' y1='0' x2='1' y2='1'>
+          <stop offset='0' stopColor='#FF9A5C' />
+          <stop offset='1' stopColor='#FF7A2F' />
+        </linearGradient>
+      </defs>
+      <SyntraLeaves fill={`url(#${gradId})`} fades />
+    </svg>
+  )
+}
 
 export const FlipLabel = ({ children, className }: { children: ReactNode; className?: string }) => (
   <span className='n3-flip-box'>
