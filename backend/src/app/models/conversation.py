@@ -19,6 +19,8 @@ class Conversation:
     updated_at: datetime
     deleted_at: datetime | None
     model: str | None
+    is_pinned: bool = False
+    pinned_at: datetime | None = None
     loaded_messages: list["Message"] = field(default_factory=list)
 
     @classmethod
@@ -31,4 +33,6 @@ class Conversation:
             updated_at=row["updated_at"],
             deleted_at=row["deleted_at"],
             model=row["model"],
+            is_pinned=bool(row["is_pinned"]) if "is_pinned" in row else False,
+            pinned_at=row["pinned_at"] if "pinned_at" in row else None,
         )

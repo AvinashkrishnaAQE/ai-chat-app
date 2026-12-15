@@ -41,6 +41,13 @@ class TestSchemas(unittest.TestCase):
             ConversationUpdate(title="x" * 256)
 
         with self.assertRaises(ValidationError):
+            ConversationUpdate()
+
+        pin_update = ConversationUpdate(is_pinned=True)
+        self.assertTrue(pin_update.is_pinned)
+        self.assertIsNone(pin_update.title)
+
+        with self.assertRaises(ValidationError):
             ConversationBulkDelete(ids=[])
 
 

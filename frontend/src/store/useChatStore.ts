@@ -5,6 +5,20 @@ let activeStreamController: AbortController | null = null;
 
 export const DEFAULT_MODEL_ID = "openai/gpt-6-luna";
 
+function sortConversations(items: ConversationListItem[]): ConversationListItem[] {
+  return [...items].sort((a, b) => {
+    if (a.is_pinned !== b.is_pinned) {
+      return a.is_pinned ? -1 : 1;
+    }
+    if (a.is_pinned && b.is_pinned) {
+      const aPinned = a.pinned_at ? new Date(a.pinned_at).getTime() : 0;
+      const bPinned = b.pinned_at ? new Date(b.pinned_at).getTime() : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+    }
+    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+  });
+}
+
 interface ChatState {
   conversations: ConversationListItem[];
   activeConversationId: string | null;
@@ -30,6 +44,7 @@ interface ChatState {
   selectConversation: (id: string) => Promise<void>;
   sendMessage: (content: string, options?: { skipOptimisticUserMsg?: boolean }) => Promise<void>;
   renameConversation: (id: string, title: string) => Promise<void>;
+  pinConversation: (id: string, is_pinned: boolean) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   deleteConversations: (ids: string[]) => Promise<void>;
 }
@@ -167,7 +182,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         delete rest[pendingKey];
         return {
           startingConversation: false,
-          conversations: [conversation, ...state.conversations],
+          conversations: sortConversations([conversation, ...state.conversations]),
           messagesByConversation: { ...rest, [conversation.id]: [] },
         };
       });
@@ -181,7 +196,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         delete rest[pendingKey];
       }
       return {
-        conversations: [conversation, ...state.conversations],
+        conversations: sortConversations([conversation, ...state.conversations]),
         messagesByConversation: { ...rest, [conversation.id]: pendingMessages },
         selectedModel:
           state.availableModels.some((m) => m.id === conversation.model) && conversation.model
@@ -301,8 +316,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 state.activeConversationId === conversationId ? "" : state.streamingContent,
               isStreaming:
                 state.activeConversationId === conversationId ? false : state.isStreaming,
-              conversations: state.conversations
-                .map((c) =>
+              conversations: sortConversations(
+                state.conversations.map((c) =>
                   c.id === conversationId
                     ? {
                         ...c,
@@ -312,9 +327,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                       }
                     : c
                 )
-                .sort(
-                  (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
-                ),
+              ),
             };
           });
         },
@@ -338,6 +351,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({
       conversations: state.conversations.map((c) =>
         c.id === id ? { ...c, title: updated.title } : c
+      ),
+    }));
+  },
+
+  pinConversation: async (id: string, is_pinned: boolean) => {
+    const updated = await chatApi.pinConversation(id, is_pinned);
+    set((state) => ({
+      conversations: sortConversations(
+        state.conversations.map((c) =>
+          c.id === id
+            ? { ...c, is_pinned: updated.is_pinned, pinned_at: updated.pinned_at }
+            : c
+        )
       ),
     }));
   },

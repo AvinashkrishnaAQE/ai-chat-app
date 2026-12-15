@@ -18,8 +18,9 @@ _DATETIME_COLUMNS = {
     "expires_at",
     "revoked_at",
     "deleted_at",
+    "pinned_at",
 }
-_BOOL_COLUMNS = {"is_active"}
+_BOOL_COLUMNS = {"is_active", "is_pinned"}
 
 _SQLITE_SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -51,7 +52,9 @@ CREATE TABLE conversations (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     deleted_at TEXT,
-    model TEXT
+    model TEXT,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    pinned_at TEXT
 );
 
 CREATE TABLE messages (

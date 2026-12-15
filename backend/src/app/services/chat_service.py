@@ -6,7 +6,9 @@ from app.db.pool import DBConnection
 from app.models.conversation import Conversation
 from app.models.message import Message, MessageRole
 
-_CONVERSATION_COLUMNS = "id, user_id, title, created_at, updated_at, deleted_at, model"
+_CONVERSATION_COLUMNS = (
+    "id, user_id, title, created_at, updated_at, deleted_at, model, is_pinned, pinned_at"
+)
 _MESSAGE_COLUMNS = "id, conversation_id, role, content, created_at, model"
 
 
@@ -32,14 +34,14 @@ def _parse_uuid(
 async def list_conversations(
     db: DBConnection, user_id: uuid.UUID | str
 ) -> list[Conversation]:
-    """List non-deleted conversations for a user ordered by latest activity."""
+    """List non-deleted conversations for a user, pinned first then latest activity."""
     owner_id = _parse_uuid(user_id, error_message="User not found.")
     rows = await db.fetch(
         f"""
         SELECT {_CONVERSATION_COLUMNS}
         FROM conversations
         WHERE user_id = $1 AND deleted_at IS NULL
-        ORDER BY updated_at DESC
+        ORDER BY is_pinned DESC, pinned_at DESC NULLS LAST, updated_at DESC
         """,
         owner_id,
     )
@@ -258,6 +260,34 @@ async def rename_conversation(
         RETURNING {_CONVERSATION_COLUMNS}
         """,
         cleaned_title,
+        conv_id,
+        owner_id,
+    )
+    if row is None:
+        raise ChatError("Conversation not found.", status_code=404)
+    return Conversation.from_row(row)
+
+
+async def set_conversation_pinned(
+    db: DBConnection,
+    conversation_id: uuid.UUID | str,
+    user_id: uuid.UUID | str,
+    is_pinned: bool,
+) -> Conversation:
+    """Pin or unpin an owned, active conversation."""
+    conv_id = _parse_uuid(conversation_id)
+    owner_id = _parse_uuid(user_id, error_message="User not found.")
+    pinned_at = datetime.now(timezone.utc) if is_pinned else None
+    row = await db.fetchrow(
+        f"""
+        UPDATE conversations
+        SET is_pinned = $1,
+            pinned_at = $2
+        WHERE id = $3 AND user_id = $4 AND deleted_at IS NULL
+        RETURNING {_CONVERSATION_COLUMNS}
+        """,
+        is_pinned,
+        pinned_at,
         conv_id,
         owner_id,
     )

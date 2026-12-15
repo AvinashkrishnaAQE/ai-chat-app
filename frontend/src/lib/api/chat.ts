@@ -10,6 +10,8 @@ export interface ConversationListItem {
   title: string;
   model: string | null;
   updated_at: string;
+  is_pinned: boolean;
+  pinned_at: string | null;
 }
 
 export interface Message {
@@ -52,7 +54,14 @@ export const chatApi = {
 
   getConversation: (id: string) =>
     apiRequest(`/chats/${id}`).then((r) =>
-      handle<{ id: string; title: string; model: string | null; messages: Message[] }>(r)
+      handle<{
+        id: string;
+        title: string;
+        model: string | null;
+        is_pinned: boolean;
+        pinned_at: string | null;
+        messages: Message[];
+      }>(r)
     ),
 
   deleteConversation: async (id: string): Promise<void> => {
@@ -67,6 +76,12 @@ export const chatApi = {
     apiRequest(`/chats/${id}`, {
       method: "PATCH",
       body: JSON.stringify({ title }),
+    }).then((r) => handle<ConversationListItem>(r)),
+
+  pinConversation: (id: string, is_pinned: boolean) =>
+    apiRequest(`/chats/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_pinned }),
     }).then((r) => handle<ConversationListItem>(r)),
 
   deleteConversations: (ids: string[]) =>

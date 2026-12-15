@@ -94,6 +94,8 @@ async def get_chat(
         id=conversation.id,
         title=conversation.title,
         model=conversation.model,
+        is_pinned=conversation.is_pinned,
+        pinned_at=conversation.pinned_at,
         messages=conversation.loaded_messages,
     )
 
@@ -205,19 +207,30 @@ async def send_message(
 
 
 @router.patch("/{conversation_id}", response_model=ConversationListItem)
-async def rename_chat(
+async def update_chat(
     conversation_id: str,
     payload: ConversationUpdate,
     current_user: User = Depends(get_current_user),
     db: DBConnection = Depends(get_db),
 ):
+    conversation = None
     try:
-        conversation = await chat_service.rename_conversation(
-            db, conversation_id, current_user.id, payload.title
-        )
+        if payload.title is not None:
+            conversation = await chat_service.rename_conversation(
+                db, conversation_id, current_user.id, payload.title
+            )
+            logger.info("Chat renamed", conversation_id=conversation_id)
+        if payload.is_pinned is not None:
+            conversation = await chat_service.set_conversation_pinned(
+                db, conversation_id, current_user.id, payload.is_pinned
+            )
+            logger.info(
+                "Chat pin updated",
+                conversation_id=conversation_id,
+                is_pinned=payload.is_pinned,
+            )
     except chat_service.ChatError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
-    logger.info("Chat renamed", conversation_id=conversation_id)
     return conversation
 
 

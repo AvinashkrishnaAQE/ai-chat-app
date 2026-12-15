@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, Check, ChevronDown, Loader2, Menu, Pencil, Plus, Sparkles, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, Menu, Pencil, Pin, Plus, Sparkles, X } from "lucide-react";
+import { cn } from "cn";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useSidebarDrawer } from "@/components/sidebar/SidebarContext";
@@ -243,7 +244,9 @@ export default function ChatWindow() {
   const availableModels = useChatStore((s) => s.availableModels);
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
   const renameConversation = useChatStore((s) => s.renameConversation);
+  const pinConversation = useChatStore((s) => s.pinConversation);
   const [headerRenameError, setHeaderRenameError] = useState<string | null>(null);
+  const [togglingPin, setTogglingPin] = useState(false);
 
   const mounted = useIsMounted();
   const user = useAuthStore((s) => s.user);
@@ -344,6 +347,21 @@ export default function ChatWindow() {
     activeConversation && !activeConversationId.startsWith("pending-")
   );
 
+  const handleHeaderPinToggle = async () => {
+    if (!activeConversation || !canRenameActive || togglingPin) return;
+    setTogglingPin(true);
+    setHeaderRenameError(null);
+    try {
+      await pinConversation(activeConversation.id, !activeConversation.is_pinned);
+    } catch (err) {
+      setHeaderRenameError(
+        err instanceof Error ? err.message : "Failed to update pin state."
+      );
+    } finally {
+      setTogglingPin(false);
+    }
+  };
+
   return (
     <div className="relative isolate flex h-dvh min-w-0 flex-1 flex-col bg-background text-foreground">
       {/* Subtle top ambient glow in active thread */}
@@ -384,15 +402,41 @@ export default function ChatWindow() {
           </div>
         </div>
 
-        <Link
-          href="/chat"
-          onClick={() => clearActiveConversation()}
-          aria-label="Start new chat"
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-elevated px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:px-3"
-        >
-          <Plus className="size-3.5 text-primary" aria-hidden />
-          <span className="hidden min-[360px]:inline">New Chat</span>
-        </Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {canRenameActive && activeConversation ? (
+            <button
+              type="button"
+              onClick={() => void handleHeaderPinToggle()}
+              disabled={togglingPin}
+              aria-label={activeConversation.is_pinned ? "Unpin chat" : "Pin chat"}
+              title={activeConversation.is_pinned ? "Unpin chat" : "Pin chat"}
+              className={cn(
+                "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:min-h-8",
+                activeConversation.is_pinned
+                  ? "border-primary/40 bg-primary/12 text-primary hover:bg-primary/18"
+                  : "border-border bg-elevated text-muted-foreground hover:border-primary/50 hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <Pin
+                className={cn("size-3.5", activeConversation.is_pinned && "fill-current")}
+                aria-hidden
+              />
+              <span className="hidden sm:inline">
+                {activeConversation.is_pinned ? "Pinned" : "Pin"}
+              </span>
+            </button>
+          ) : null}
+
+          <Link
+            href="/chat"
+            onClick={() => clearActiveConversation()}
+            aria-label="Start new chat"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-elevated px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:px-3"
+          >
+            <Plus className="size-3.5 text-primary" aria-hidden />
+            <span className="hidden min-[360px]:inline">New Chat</span>
+          </Link>
+        </div>
       </header>
 
       {connectionError || headerRenameError ? (

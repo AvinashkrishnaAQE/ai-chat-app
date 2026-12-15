@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ConversationListItem(BaseModel):
@@ -9,6 +9,8 @@ class ConversationListItem(BaseModel):
     title: str
     model: str | None
     updated_at: datetime
+    is_pinned: bool = False
+    pinned_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -27,6 +29,8 @@ class ConversationDetail(BaseModel):
     id: uuid.UUID
     title: str
     model: str | None
+    is_pinned: bool = False
+    pinned_at: datetime | None = None
     messages: list[MessageOut]
 
     model_config = ConfigDict(from_attributes=True)
@@ -42,8 +46,11 @@ class ConversationCreate(BaseModel):
 
 
 class ConversationUpdate(BaseModel):
-    title: str = Field(
-        ..., min_length=1, max_length=255, description="Updated conversation title"
+    title: str | None = Field(
+        default=None, min_length=1, max_length=255, description="Updated conversation title"
+    )
+    is_pinned: bool | None = Field(
+        default=None, description="Whether the conversation is pinned to the top"
     )
 
     @field_validator("title", mode="before")
@@ -52,6 +59,12 @@ class ConversationUpdate(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return value
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> "ConversationUpdate":
+        if self.title is None and self.is_pinned is None:
+            raise ValueError("At least one field (title or is_pinned) must be provided")
+        return self
 
 
 class ConversationBulkDelete(BaseModel):

@@ -216,6 +216,55 @@ class TestAPIRoutes(unittest.TestCase):
         listing_b = self.client.get("/api/v1/chats", headers=headers_b).json()
         self.assertEqual([c["id"] for c in listing_b], [other])
 
+    def test_chat_pin_and_unpin_routes(self):
+        token_a = self._register("pin_a@example.com")
+        token_b = self._register("pin_b@example.com")
+        headers_a = {"Authorization": f"Bearer {token_a}"}
+        headers_b = {"Authorization": f"Bearer {token_b}"}
+
+        older = self.client.post("/api/v1/chats", json={}, headers=headers_a).json()["id"]
+        newer = self.client.post("/api/v1/chats", json={}, headers=headers_a).json()["id"]
+
+        # Pinning the older chat moves it to the top of GET /chats
+        pin_resp = self.client.patch(
+            f"/api/v1/chats/{older}", json={"is_pinned": True}, headers=headers_a
+        )
+        self.assertEqual(pin_resp.status_code, 200)
+        self.assertTrue(pin_resp.json()["is_pinned"])
+        self.assertIsNotNone(pin_resp.json()["pinned_at"])
+
+        listed = self.client.get("/api/v1/chats", headers=headers_a).json()
+        self.assertEqual([c["id"] for c in listed], [older, newer])
+
+        # Detail includes pin state
+        detail = self.client.get(f"/api/v1/chats/{older}", headers=headers_a).json()
+        self.assertTrue(detail["is_pinned"])
+
+        # Cross-user pin rejected and empty PATCH rejected
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/chats/{older}", json={"is_pinned": False}, headers=headers_b
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/chats/{older}", json={}, headers=headers_a
+            ).status_code,
+            422,
+        )
+
+        # Unpinning returns it to chronological order
+        unpin_resp = self.client.patch(
+            f"/api/v1/chats/{older}", json={"is_pinned": False}, headers=headers_a
+        )
+        self.assertEqual(unpin_resp.status_code, 200)
+        self.assertFalse(unpin_resp.json()["is_pinned"])
+        self.assertIsNone(unpin_resp.json()["pinned_at"])
+
+        listed_after = self.client.get("/api/v1/chats", headers=headers_a).json()
+        self.assertEqual([c["id"] for c in listed_after], [newer, older])
+
     def test_send_message_sse_stream_and_error_handling(self):
         token = self._register("stream@example.com")
         headers = {"Authorization": f"Bearer {token}"}

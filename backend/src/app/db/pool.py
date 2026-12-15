@@ -38,12 +38,30 @@ def normalize_postgres_dsn(dsn: str) -> str:
     return _DRIVER_PREFIX_RE.sub("postgresql://", dsn.strip(), count=1)
 
 
+async def _ensure_schema_columns(pool: asyncpg.Pool) -> None:
+    """Apply idempotent column additions needed on existing databases."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            ALTER TABLE conversations
+                ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE
+            """
+        )
+        await conn.execute(
+            """
+            ALTER TABLE conversations
+                ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ
+            """
+        )
+
+
 async def init_db_pool() -> asyncpg.Pool:
     """Create the shared asyncpg connection pool on application startup."""
     global _pool
     if _pool is None:
         dsn = normalize_postgres_dsn(settings.DATABASE_URL)
         _pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=10)
+        await _ensure_schema_columns(_pool)
     return _pool
 
 

@@ -190,6 +190,73 @@ class TestChatService(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(deleted_err.exception.status_code, 404)
 
+    async def test_pin_and_unpin_ordering(self):
+        c1 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+        c2 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+        c3 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+
+        # Make c3 newest and c1 oldest by updated_at
+        now = datetime.now(timezone.utc)
+        await self.db.execute(
+            "UPDATE conversations SET updated_at = $1 WHERE id = $2",
+            now - timedelta(minutes=20),
+            c1.id,
+        )
+        await self.db.execute(
+            "UPDATE conversations SET updated_at = $1 WHERE id = $2",
+            now - timedelta(minutes=10),
+            c2.id,
+        )
+        await self.db.execute(
+            "UPDATE conversations SET updated_at = $1 WHERE id = $2",
+            now,
+            c3.id,
+        )
+
+        # Pinning c1 moves it to the very top above c3 and c2
+        pinned_c1 = await chat_service.set_conversation_pinned(
+            self.db, c1.id, self.user_a.id, True
+        )
+        self.assertTrue(pinned_c1.is_pinned)
+        self.assertIsNotNone(pinned_c1.pinned_at)
+
+        ordered = await chat_service.list_conversations(self.db, self.user_a.id)
+        self.assertEqual([c.id for c in ordered], [c1.id, c3.id, c2.id])
+
+        # Pinning c2 later puts c2 above c1 (most recently pinned first)
+        await self.db.execute(
+            "UPDATE conversations SET pinned_at = $1 WHERE id = $2",
+            now - timedelta(minutes=5),
+            c1.id,
+        )
+        await chat_service.set_conversation_pinned(self.db, c2.id, self.user_a.id, True)
+        ordered_two_pinned = await chat_service.list_conversations(self.db, self.user_a.id)
+        self.assertEqual([c.id for c in ordered_two_pinned], [c2.id, c1.id, c3.id])
+
+        # Cross-user pin denied with 404
+        with self.assertRaises(ChatError) as cross_err:
+            await chat_service.set_conversation_pinned(
+                self.db, c1.id, self.user_b.id, False
+            )
+        self.assertEqual(cross_err.exception.status_code, 404)
+
+        # Unpinning restores chronological placement
+        unpinned_c1 = await chat_service.set_conversation_pinned(
+            self.db, c1.id, self.user_a.id, False
+        )
+        self.assertFalse(unpinned_c1.is_pinned)
+        self.assertIsNone(unpinned_c1.pinned_at)
+        ordered_after_unpin = await chat_service.list_conversations(
+            self.db, self.user_a.id
+        )
+        self.assertEqual([c.id for c in ordered_after_unpin], [c2.id, c3.id, c1.id])
+
 
 if __name__ == "__main__":
     unittest.main()

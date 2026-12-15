@@ -45,8 +45,15 @@ CREATE TABLE IF NOT EXISTS conversations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at TIMESTAMPTZ,
-    model VARCHAR(150)
+    model VARCHAR(150),
+    is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+    pinned_at TIMESTAMPTZ
 );
+
+ALTER TABLE conversations
+    ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE conversations
+    ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS ix_conversations_user_id ON conversations (user_id);
 
