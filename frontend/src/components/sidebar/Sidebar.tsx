@@ -32,34 +32,34 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
-type HistoryBucket = "Today" | "Last 7 days" | "Previous 30 days" | "Older";
+type HistoryBucket = "Last 24 hours" | "Previous 7 days" | "Previous 30 days" | "Older";
 
 const BUCKET_ORDER: HistoryBucket[] = [
-  "Today",
-  "Last 7 days",
+  "Last 24 hours",
+  "Previous 7 days",
   "Previous 30 days",
   "Older",
 ];
 
-function groupConversationsByRecency(items: ConversationListItem[]) {
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const msPerDay = 86_400_000;
+const MS_PER_24_HOURS = 24 * 3_600_000;
+const MS_PER_7_DAYS = 7 * MS_PER_24_HOURS;
+const MS_PER_30_DAYS = 30 * MS_PER_24_HOURS;
 
+function groupConversationsByRecency(items: ConversationListItem[], nowMs: number) {
   const groups: Record<HistoryBucket, ConversationListItem[]> = {
-    Today: [],
-    "Last 7 days": [],
+    "Last 24 hours": [],
+    "Previous 7 days": [],
     "Previous 30 days": [],
     Older: [],
   };
 
   for (const item of items) {
     const updated = new Date(item.updated_at).getTime();
-    if (Number.isNaN(updated) || updated >= startOfToday) {
-      groups.Today.push(item);
-    } else if (updated >= startOfToday - 7 * msPerDay) {
-      groups["Last 7 days"].push(item);
-    } else if (updated >= startOfToday - 30 * msPerDay) {
+    if (Number.isNaN(updated) || updated >= nowMs - MS_PER_24_HOURS) {
+      groups["Last 24 hours"].push(item);
+    } else if (updated >= nowMs - MS_PER_7_DAYS) {
+      groups["Previous 7 days"].push(item);
+    } else if (updated >= nowMs - MS_PER_30_DAYS) {
       groups["Previous 30 days"].push(item);
     } else {
       groups.Older.push(item);
@@ -69,6 +69,23 @@ function groupConversationsByRecency(items: ConversationListItem[]) {
   return BUCKET_ORDER.map((label) => ({ label, items: groups[label] })).filter(
     (g) => g.items.length > 0
   );
+}
+
+function formatChatTimestamp(updatedAt: string, nowMs: number): string {
+  const date = new Date(updatedAt);
+  const ts = date.getTime();
+  if (Number.isNaN(ts)) return "";
+
+  if (ts >= nowMs - MS_PER_24_HOURS) {
+    return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
+  return date.toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "2-digit" }),
+  });
 }
 
 export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
@@ -93,6 +110,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -112,6 +130,11 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const searchInputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -245,8 +268,12 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   );
 
   const groupedHistory = useMemo(
-    () => groupConversationsByRecency(filteredConversations.filter((c) => !c.is_pinned)),
-    [filteredConversations]
+    () =>
+      groupConversationsByRecency(
+        filteredConversations.filter((c) => !c.is_pinned),
+        nowMs
+      ),
+    [filteredConversations, nowMs]
   );
 
   const existingIds = useMemo(
@@ -353,6 +380,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     const active = c.id === activeConversationId;
     const isEditing = editingId === c.id;
     const isSelected = activeSelectedIds.has(c.id);
+    const timeLabel = mounted ? formatChatTimestamp(c.updated_at, nowMs) : "";
 
     if (selectionMode) {
       return (
@@ -380,6 +408,11 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
           </span>
           <span className="flex-1 truncate text-[13.5px] md:text-[13px]">{c.title}</span>
+          {timeLabel ? (
+            <span className="shrink-0 text-[11px] text-muted-foreground/75 tabular-nums">
+              {timeLabel}
+            </span>
+          ) : null}
           {c.is_pinned ? (
             <Pin className="size-3 shrink-0 fill-current text-primary" aria-hidden />
           ) : null}
@@ -435,7 +468,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       <div
         key={c.id}
         className={cn(
-          "group relative flex min-h-11 items-center gap-1 rounded-xl pr-1 text-sm transition-colors md:min-h-9",
+          "group relative flex min-h-11 items-center gap-1 rounded-xl pr-1.5 text-sm transition-colors md:min-h-9",
           active
             ? "bg-muted font-medium text-foreground"
             : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -447,28 +480,48 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
           onDoubleClick={(e) => handleStartEdit(e, c)}
           className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <MessageSquare
-            className={cn(
-              "size-3.5 shrink-0 transition-colors",
-              active ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"
-            )}
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <span className="flex-1 truncate text-[13.5px] md:text-[13px]">{c.title}</span>
+          {c.is_pinned ? (
+            <Pin
+              className="size-3.5 shrink-0 fill-current text-primary"
+              aria-hidden
+            />
+          ) : (
+            <MessageSquare
+              className={cn(
+                "size-3.5 shrink-0 transition-colors",
+                active ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"
+              )}
+              strokeWidth={1.75}
+              aria-hidden
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <span className="block truncate text-[13.5px] md:text-[13px]">{c.title}</span>
+            {timeLabel ? (
+              <span className="block text-[10px] text-muted-foreground/75 tabular-nums md:hidden">
+                {timeLabel}
+              </span>
+            ) : null}
+          </div>
         </Link>
 
-        <div className="flex shrink-0 items-center">
+        {timeLabel ? (
+          <span className="hidden shrink-0 pr-1 text-[11px] text-muted-foreground/75 tabular-nums md:inline-block md:group-focus-within:hidden md:group-hover:hidden pointer-coarse:hidden">
+            {timeLabel}
+          </span>
+        ) : null}
+
+        <div className="flex shrink-0 items-center md:hidden md:group-focus-within:flex md:group-hover:flex pointer-coarse:flex">
           <button
             type="button"
             onClick={(e) => void handleTogglePin(e, c)}
             aria-label={c.is_pinned ? `Unpin ${c.title}` : `Pin ${c.title}`}
             title={c.is_pinned ? "Unpin chat" : "Pin chat"}
             className={cn(
-              "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg transition-all hover:bg-accent focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5",
+              "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg transition-all hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5",
               c.is_pinned
-                ? "text-primary opacity-90 hover:opacity-100"
-                : "text-muted-foreground opacity-100 hover:text-foreground md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 pointer-coarse:opacity-100"
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             <Pin
@@ -481,7 +534,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onClick={(e) => handleStartEdit(e, c)}
             aria-label={`Rename ${c.title}`}
             title="Rename chat"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 pointer-coarse:opacity-100"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5"
           >
             <Pencil className="size-3.5 md:size-3" aria-hidden />
           </button>
@@ -490,7 +543,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onClick={(e) => handleRequestDelete(e, c)}
             aria-label={`Delete ${c.title}`}
             title="Delete chat"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 pointer-coarse:opacity-100"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5"
           >
             <Trash2 className="size-3.5 md:size-3" aria-hidden />
           </button>
