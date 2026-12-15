@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   ChevronUp,
+  ListChecks,
+  Loader2,
   LogOut,
   MessageSquare,
   Moon,
+  Pencil,
   Search,
   SquarePen,
   Sun,
@@ -71,7 +75,9 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
   const resetChatState = useChatStore((s) => s.resetChatState);
+  const renameConversation = useChatStore((s) => s.renameConversation);
   const deleteConversation = useChatStore((s) => s.deleteConversation);
+  const deleteConversations = useChatStore((s) => s.deleteConversations);
   const loadConversations = useChatStore((s) => s.loadConversations);
 
   const user = useAuthStore((s) => s.user);
@@ -86,7 +92,19 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const [searchQuery, setSearchQuery] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmingBulkDelete, setConfirmingBulkDelete] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
+
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,18 +114,39 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   }, [user, loadConversations]);
 
   useEffect(() => {
+    if (editingId) {
+      editInputRef.current?.focus();
+      editInputRef.current?.select();
+    }
+  }, [editingId]);
+
+  useEffect(() => {
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "Escape") {
         setProfileMenuOpen(false);
+        if (editingId) {
+          setEditingId(null);
+          setEditingTitle("");
+          return;
+        }
+        if (confirmingBulkDelete) {
+          setConfirmingBulkDelete(false);
+          return;
+        }
+        if (selectionMode) {
+          setSelectionMode(false);
+          setSelectedIds(new Set());
+          return;
+        }
         if (mobileOpen) onCloseMobile?.();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileOpen, onCloseMobile]);
+  }, [mobileOpen, onCloseMobile, editingId, confirmingBulkDelete, selectionMode]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -133,20 +172,159 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const handleDelete = async (e: MouseEvent, id: string) => {
     e.preventDefault();
     e.stopPropagation();
+    setActionError(null);
     const wasActive = id === activeConversationId;
-    await deleteConversation(id);
-    if (wasActive) {
-      router.push("/chat");
+    try {
+      await deleteConversation(id);
+      if (wasActive) {
+        router.push("/chat");
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete chat.");
     }
   };
 
-  const groupedHistory = useMemo(() => {
+  const handleStartEdit = (e: MouseEvent, conv: ConversationListItem) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActionError(null);
+    setEditingId(conv.id);
+    setEditingTitle(conv.title);
+  };
+
+  const handleCancelEdit = () => {
+    if (savingEdit) return;
+    setEditingId(null);
+    setEditingTitle("");
+  };
+
+  const handleSaveEdit = async (e: FormEvent, id: string) => {
+    e.preventDefault();
+    const trimmed = editingTitle.trim();
+    if (!trimmed || savingEdit) return;
+
+    const current = conversations.find((c) => c.id === id);
+    if (current && trimmed === current.title) {
+      setEditingId(null);
+      setEditingTitle("");
+      return;
+    }
+
+    setSavingEdit(true);
+    setActionError(null);
+    try {
+      await renameConversation(id, trimmed);
+      setEditingId(null);
+      setEditingTitle("");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to rename chat.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = q
+    return q
       ? conversations.filter((c) => c.title.toLowerCase().includes(q))
       : conversations;
-    return groupConversationsByRecency(filtered);
   }, [conversations, searchQuery]);
+
+  const groupedHistory = useMemo(
+    () => groupConversationsByRecency(filteredConversations),
+    [filteredConversations]
+  );
+
+  const existingIds = useMemo(
+    () => new Set(conversations.map((c) => c.id)),
+    [conversations]
+  );
+
+  const activeSelectedIds = useMemo(() => {
+    const next = new Set<string>();
+    for (const id of selectedIds) {
+      if (existingIds.has(id)) next.add(id);
+    }
+    return next;
+  }, [selectedIds, existingIds]);
+
+  const allFilteredSelected =
+    filteredConversations.length > 0 &&
+    filteredConversations.every((c) => activeSelectedIds.has(c.id));
+
+  const enterSelectionMode = () => {
+    setActionError(null);
+    setEditingId(null);
+    setEditingTitle("");
+    setConfirmingBulkDelete(false);
+    setSelectedIds(new Set());
+    setSelectionMode(true);
+  };
+
+  const exitSelectionMode = () => {
+    if (deletingBulk) return;
+    setSelectionMode(false);
+    setConfirmingBulkDelete(false);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelectConversation = (id: string) => {
+    setConfirmingBulkDelete(false);
+    setActionError(null);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllFiltered = () => {
+    setConfirmingBulkDelete(false);
+    setActionError(null);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const c of filteredConversations) {
+          next.delete(c.id);
+        }
+      } else {
+        for (const c of filteredConversations) {
+          next.add(c.id);
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    const idsToDelete = Array.from(activeSelectedIds);
+    if (idsToDelete.length === 0 || deletingBulk) return;
+
+    const includesActive = Boolean(
+      activeConversationId && activeSelectedIds.has(activeConversationId)
+    );
+
+    setDeletingBulk(true);
+    setActionError(null);
+    try {
+      await deleteConversations(idsToDelete);
+      setSelectionMode(false);
+      setConfirmingBulkDelete(false);
+      setSelectedIds(new Set());
+      if (includesActive) {
+        router.push("/chat");
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete selected chats.");
+      setConfirmingBulkDelete(false);
+    } finally {
+      setDeletingBulk(false);
+    }
+  };
 
   const displayName =
     user?.full_name?.trim() || user?.email?.split("@")[0] || "Workspace User";
@@ -215,6 +393,106 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             Ctrl+K
           </kbd>
         </div>
+
+        {conversations.length > 0 ? (
+          selectionMode ? (
+            <div className="space-y-2 rounded-xl border border-border/80 bg-elevated/90 p-2">
+              <div className="flex items-center justify-between gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleSelectAllFiltered}
+                  disabled={filteredConversations.length === 0 || deletingBulk}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {allFilteredSelected ? "Deselect all" : "Select all"}
+                </button>
+                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                  {activeSelectedIds.size} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={exitSelectionMode}
+                  disabled={deletingBulk}
+                  className="inline-flex cursor-pointer items-center rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                >
+                  Done
+                </button>
+              </div>
+
+              {activeSelectedIds.size > 0 ? (
+                confirmingBulkDelete ? (
+                  <div className="flex items-center justify-between gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2 py-1.5">
+                    <span className="text-[11px] font-medium text-destructive">
+                      Delete {activeSelectedIds.size}?
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingBulkDelete(false)}
+                        disabled={deletingBulk}
+                        className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        Keep
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleConfirmBulkDelete()}
+                        disabled={deletingBulk}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-destructive px-2 py-1 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                      >
+                        {deletingBulk ? (
+                          <Loader2 className="size-3 animate-spin" aria-hidden />
+                        ) : null}
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingBulkDelete(true)}
+                    className="flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden />
+                    <span>Delete selected ({activeSelectedIds.size})</span>
+                  </button>
+                )
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-medium text-muted-foreground/85">
+                Conversations
+              </span>
+              <button
+                type="button"
+                onClick={enterSelectionMode}
+                aria-label="Select multiple chats to delete"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ListChecks className="size-3.5" aria-hidden />
+                <span>Select</span>
+              </button>
+            </div>
+          )
+        ) : null}
+
+        {actionError ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive"
+          >
+            <span className="min-w-0 truncate">{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 cursor-pointer rounded p-0.5 hover:bg-destructive/15"
+            >
+              <X className="size-3" aria-hidden />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Chronologically Grouped Conversation History */}
@@ -234,37 +512,137 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
               </div>
               {group.items.map((c) => {
                 const active = c.id === activeConversationId;
+                const isEditing = editingId === c.id;
+                const isSelected = activeSelectedIds.has(c.id);
+
+                if (selectionMode) {
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleSelectConversation(c.id)}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9",
+                        isSelected
+                          ? "bg-primary/12 font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-elevated"
+                        )}
+                      >
+                        {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
+                      </span>
+                      <span className="flex-1 truncate text-[13.5px] md:text-[13px]">
+                        {c.title}
+                      </span>
+                    </button>
+                  );
+                }
+
+                if (isEditing) {
+                  return (
+                    <form
+                      key={c.id}
+                      onSubmit={(e) => void handleSaveEdit(e, c.id)}
+                      className="flex min-h-11 items-center gap-1 rounded-xl border border-primary/50 bg-elevated px-2 py-1 md:min-h-9"
+                    >
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        value={editingTitle}
+                        onChange={(e) => setEditingTitle(e.target.value)}
+                        maxLength={255}
+                        disabled={savingEdit}
+                        aria-label="Edit chat title"
+                        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-foreground focus:outline-none md:text-[13px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!editingTitle.trim() || savingEdit}
+                        aria-label="Save title"
+                        title="Save"
+                        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-primary transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {savingEdit ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                        ) : (
+                          <Check className="size-3.5" aria-hidden />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        disabled={savingEdit}
+                        aria-label="Cancel editing title"
+                        title="Cancel"
+                        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-45"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </button>
+                    </form>
+                  );
+                }
+
                 return (
-                  <Link
+                  <div
                     key={c.id}
-                    href={`/q/${c.id}`}
-                    onClick={() => onCloseMobile?.()}
                     className={cn(
-                      "group relative flex min-h-11 items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-sm transition-colors md:min-h-9",
+                      "group relative flex min-h-11 items-center gap-1 rounded-xl pr-1 text-sm transition-colors md:min-h-9",
                       active
                         ? "bg-muted font-medium text-foreground"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     )}
                   >
-                    <MessageSquare
-                      className={cn(
-                        "size-3.5 shrink-0 transition-colors",
-                        active ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"
-                      )}
-                      strokeWidth={1.75}
-                      aria-hidden
-                    />
-                    <span className="flex-1 truncate text-[13.5px] md:text-[13px]">{c.title}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => void handleDelete(e, c.id)}
-                      aria-label={`Delete ${c.title}`}
-                      title="Delete chat"
-                      className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-7 md:opacity-0 md:group-hover:opacity-100 pointer-coarse:opacity-100"
+                    <Link
+                      href={`/q/${c.id}`}
+                      onClick={() => onCloseMobile?.()}
+                      onDoubleClick={(e) => handleStartEdit(e, c)}
+                      className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <Trash2 className="size-4 md:size-3.5" aria-hidden />
-                    </button>
-                  </Link>
+                      <MessageSquare
+                        className={cn(
+                          "size-3.5 shrink-0 transition-colors",
+                          active
+                            ? "text-primary"
+                            : "text-muted-foreground/70 group-hover:text-foreground"
+                        )}
+                        strokeWidth={1.75}
+                        aria-hidden
+                      />
+                      <span className="flex-1 truncate text-[13.5px] md:text-[13px]">
+                        {c.title}
+                      </span>
+                    </Link>
+
+                    <div className="flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 pointer-coarse:opacity-100">
+                      <button
+                        type="button"
+                        onClick={(e) => handleStartEdit(e, c)}
+                        aria-label={`Rename ${c.title}`}
+                        title="Rename chat"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5"
+                      >
+                        <Pencil className="size-3.5 md:size-3" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => void handleDelete(e, c.id)}
+                        aria-label={`Delete ${c.title}`}
+                        title="Delete chat"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-6.5"
+                      >
+                        <Trash2 className="size-3.5 md:size-3" aria-hidden />
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
             </div>

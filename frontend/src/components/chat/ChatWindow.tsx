@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronDown, Loader2, Menu, Plus, Sparkles } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Loader2, Menu, Pencil, Plus, Sparkles, X } from "lucide-react";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useSidebarDrawer } from "@/components/sidebar/SidebarContext";
@@ -99,6 +100,137 @@ function ChatHorizonBackdrop() {
   );
 }
 
+function HeaderTitleEditor({
+  conversationId,
+  title,
+  canRename,
+  onRename,
+  onError,
+}: {
+  conversationId: string;
+  title: string;
+  canRename: boolean;
+  onRename: (id: string, nextTitle: string) => Promise<void>;
+  onError: (message: string | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  const startEdit = () => {
+    if (!canRename) return;
+    onError(null);
+    setDraft(title);
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    if (saving) return;
+    setEditing(false);
+    setDraft(title);
+    onError(null);
+  };
+
+  const submitEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    if (trimmed === title) {
+      setEditing(false);
+      return;
+    }
+
+    setSaving(true);
+    onError(null);
+    try {
+      await onRename(conversationId, trimmed);
+      setEditing(false);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to rename chat.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <form
+        onSubmit={(e) => void submitEdit(e)}
+        className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-primary/50 bg-elevated px-2 py-1 sm:max-w-sm"
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              cancelEdit();
+            }
+          }}
+          maxLength={255}
+          disabled={saving}
+          aria-label="Edit conversation title"
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!draft.trim() || saving}
+          aria-label="Save conversation title"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {saving ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : (
+            <Check className="size-3.5" aria-hidden />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={cancelEdit}
+          disabled={saving}
+          aria-label="Cancel renaming conversation"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-45"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <div className="group flex min-w-0 items-center gap-1.5">
+      <span
+        onDoubleClick={startEdit}
+        className="truncate font-medium tracking-wide text-foreground uppercase"
+      >
+        {title}
+      </span>
+      {canRename ? (
+        <button
+          type="button"
+          onClick={startEdit}
+          aria-label="Rename chat"
+          title="Rename chat"
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:opacity-0 md:group-hover:opacity-100 pointer-coarse:opacity-100"
+        >
+          <Pencil className="size-3" aria-hidden />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function ChatWindow() {
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const conversations = useChatStore((s) => s.conversations);
@@ -110,6 +242,8 @@ export default function ChatWindow() {
   const selectedModel = useChatStore((s) => s.selectedModel);
   const availableModels = useChatStore((s) => s.availableModels);
   const clearActiveConversation = useChatStore((s) => s.clearActiveConversation);
+  const renameConversation = useChatStore((s) => s.renameConversation);
+  const [headerRenameError, setHeaderRenameError] = useState<string | null>(null);
 
   const mounted = useIsMounted();
   const user = useAuthStore((s) => s.user);
@@ -206,6 +340,9 @@ export default function ChatWindow() {
   const activeModelLabel =
     availableModels.find((m) => m.id === activeModelId)?.label ?? activeModelId;
   const headerTitle = activeConversation?.title ?? "New conversation";
+  const canRenameActive = Boolean(
+    activeConversation && !activeConversationId.startsWith("pending-")
+  );
 
   return (
     <div className="relative isolate flex h-dvh min-w-0 flex-1 flex-col bg-background text-foreground">
@@ -231,10 +368,15 @@ export default function ChatWindow() {
             <Menu className="size-4" aria-hidden />
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center gap-x-2.5 text-xs tracking-wide uppercase">
-            <span className="truncate font-medium text-foreground">
-              {headerTitle}
-            </span>
+          <div className="flex min-w-0 flex-1 items-center gap-x-2 text-xs">
+            <HeaderTitleEditor
+              key={activeConversationId}
+              conversationId={activeConversationId}
+              title={headerTitle}
+              canRename={canRenameActive}
+              onRename={renameConversation}
+              onError={setHeaderRenameError}
+            />
             <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium normal-case text-muted-foreground sm:inline-flex">
               <span aria-hidden className="size-1.5 rounded-full bg-primary" />
               {activeModelLabel}
@@ -253,13 +395,25 @@ export default function ChatWindow() {
         </Link>
       </header>
 
-      {connectionError ? (
+      {connectionError || headerRenameError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 border-b border-primary/30 bg-primary/10 px-4 py-2.5 text-xs text-foreground"
+          className="flex items-center justify-between gap-2 border-b border-primary/30 bg-primary/10 px-4 py-2.5 text-xs text-foreground"
         >
-          <AlertCircle className="size-4 shrink-0 text-primary" aria-hidden />
-          <span>{connectionError}</span>
+          <span className="flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0 text-primary" aria-hidden />
+            <span>{headerRenameError ?? connectionError}</span>
+          </span>
+          {headerRenameError ? (
+            <button
+              type="button"
+              onClick={() => setHeaderRenameError(null)}
+              aria-label="Dismiss rename error"
+              className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          ) : null}
         </div>
       ) : null}
 

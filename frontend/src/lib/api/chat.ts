@@ -26,6 +26,11 @@ export interface StreamCallbacks {
   onError: (detail: string) => void;
 }
 
+export interface BulkDeleteResult {
+  deleted_ids: string[];
+  deleted_count: number;
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Request failed." }));
@@ -50,7 +55,25 @@ export const chatApi = {
       handle<{ id: string; title: string; model: string | null; messages: Message[] }>(r)
     ),
 
-  deleteConversation: (id: string) => apiRequest(`/chats/${id}`, { method: "DELETE" }),
+  deleteConversation: async (id: string): Promise<void> => {
+    const res = await apiRequest(`/chats/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Failed to delete chat." }));
+      throw new Error(err.detail || "Failed to delete chat.");
+    }
+  },
+
+  renameConversation: (id: string, title: string) =>
+    apiRequest(`/chats/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    }).then((r) => handle<ConversationListItem>(r)),
+
+  deleteConversations: (ids: string[]) =>
+    apiRequest("/chats/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }).then((r) => handle<BulkDeleteResult>(r)),
 
   sendMessageStream: async (
     conversationId: string,

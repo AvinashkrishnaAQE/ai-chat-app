@@ -41,6 +41,30 @@ class ConversationCreate(BaseModel):
     model: str | None = None
 
 
+class ConversationUpdate(BaseModel):
+    title: str = Field(
+        ..., min_length=1, max_length=255, description="Updated conversation title"
+    )
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def strip_title(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+
+class ConversationBulkDelete(BaseModel):
+    ids: list[uuid.UUID] = Field(
+        ..., min_length=1, max_length=100, description="Conversation IDs to delete"
+    )
+
+
+class ConversationBulkDeleteResult(BaseModel):
+    deleted_ids: list[uuid.UUID]
+    deleted_count: int
+
+
 class MessageCreate(BaseModel):
     content: str = Field(..., min_length=1, description="User prompt text")
     model: str | None = Field(

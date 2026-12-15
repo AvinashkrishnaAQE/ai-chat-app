@@ -140,6 +140,56 @@ class TestChatService(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_rename_and_bulk_delete_conversations(self):
+        c1 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+        c2 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+        c3 = await chat_service.create_conversation(
+            self.db, self.user_a.id, model="openai/gpt-6-luna"
+        )
+        other = await chat_service.create_conversation(
+            self.db, self.user_b.id, model="openai/gpt-6-luna"
+        )
+
+        # Rename updates title for owner only
+        renamed = await chat_service.rename_conversation(
+            self.db, c1.id, self.user_a.id, "  Sprint Planning  "
+        )
+        self.assertEqual(renamed.title, "Sprint Planning")
+
+        with self.assertRaises(ChatError) as blank_err:
+            await chat_service.rename_conversation(self.db, c1.id, self.user_a.id, "   ")
+        self.assertEqual(blank_err.exception.status_code, 422)
+
+        with self.assertRaises(ChatError) as cross_err:
+            await chat_service.rename_conversation(
+                self.db, c1.id, self.user_b.id, "Hijacked"
+            )
+        self.assertEqual(cross_err.exception.status_code, 404)
+
+        # Bulk delete removes only owned conversations and deduplicates IDs
+        deleted_ids = await chat_service.soft_delete_conversations(
+            self.db, [c1.id, c2.id, c1.id, other.id], self.user_a.id
+        )
+        self.assertEqual(set(deleted_ids), {c1.id, c2.id})
+
+        remaining_a = await chat_service.list_conversations(self.db, self.user_a.id)
+        self.assertEqual([c.id for c in remaining_a], [c3.id])
+
+        # User B's conversation was untouched
+        remaining_b = await chat_service.list_conversations(self.db, self.user_b.id)
+        self.assertEqual([c.id for c in remaining_b], [other.id])
+
+        # Cannot rename soft-deleted conversation
+        with self.assertRaises(ChatError) as deleted_err:
+            await chat_service.rename_conversation(
+                self.db, c1.id, self.user_a.id, "After delete"
+            )
+        self.assertEqual(deleted_err.exception.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

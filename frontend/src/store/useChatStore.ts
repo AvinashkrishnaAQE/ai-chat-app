@@ -29,7 +29,9 @@ interface ChatState {
   startNewConversation: (firstMessage?: string) => Promise<string | null>;
   selectConversation: (id: string) => Promise<void>;
   sendMessage: (content: string, options?: { skipOptimisticUserMsg?: boolean }) => Promise<void>;
+  renameConversation: (id: string, title: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
+  deleteConversations: (ids: string[]) => Promise<void>;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -329,6 +331,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  renameConversation: async (id: string, title: string) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    const updated = await chatApi.renameConversation(id, trimmed);
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === id ? { ...c, title: updated.title } : c
+      ),
+    }));
+  },
+
   deleteConversation: async (id: string) => {
     await chatApi.deleteConversation(id);
     if (get().activeConversationId === id) {
@@ -342,6 +355,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversations: state.conversations.filter((c) => c.id !== id),
         messagesByConversation: rest,
         activeConversationId: state.activeConversationId === id ? null : state.activeConversationId,
+      };
+    });
+  },
+
+  deleteConversations: async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const result = await chatApi.deleteConversations(ids);
+    const deletedSet = new Set(result.deleted_ids.length > 0 ? result.deleted_ids : ids);
+    const activeId = get().activeConversationId;
+    if (activeId && deletedSet.has(activeId)) {
+      activeStreamController?.abort();
+      activeStreamController = null;
+    }
+    set((state) => {
+      const nextMessages = { ...state.messagesByConversation };
+      for (const deletedId of deletedSet) {
+        delete nextMessages[deletedId];
+      }
+      return {
+        conversations: state.conversations.filter((c) => !deletedSet.has(c.id)),
+        messagesByConversation: nextMessages,
+        activeConversationId:
+          state.activeConversationId && deletedSet.has(state.activeConversationId)
+            ? null
+            : state.activeConversationId,
       };
     });
   },

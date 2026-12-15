@@ -3,7 +3,11 @@ import unittest
 from pydantic import ValidationError
 
 from app.schemas.auth import UserCreate
-from app.schemas.chat import MessageCreate
+from app.schemas.chat import (
+    ConversationBulkDelete,
+    ConversationUpdate,
+    MessageCreate,
+)
 
 
 class TestSchemas(unittest.TestCase):
@@ -25,6 +29,19 @@ class TestSchemas(unittest.TestCase):
 
         with self.assertRaises(ValidationError):
             MessageCreate(content="   \n\t  ")
+
+    def test_conversation_update_and_bulk_delete_schemas(self):
+        update = ConversationUpdate(title="  Project Roadmap  ")
+        self.assertEqual(update.title, "Project Roadmap")
+
+        with self.assertRaises(ValidationError):
+            ConversationUpdate(title="   \n  ")
+
+        with self.assertRaises(ValidationError):
+            ConversationUpdate(title="x" * 256)
+
+        with self.assertRaises(ValidationError):
+            ConversationBulkDelete(ids=[])
 
 
 if __name__ == "__main__":

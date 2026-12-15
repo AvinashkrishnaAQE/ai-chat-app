@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timezone
 
 from app.db.pool import DBConnection
@@ -232,3 +233,69 @@ async def soft_delete_conversation(
     )
     if deleted_id is None:
         raise ChatError("Conversation not found.", status_code=404)
+
+
+async def rename_conversation(
+    db: DBConnection,
+    conversation_id: uuid.UUID | str,
+    user_id: uuid.UUID | str,
+    title: str,
+) -> Conversation:
+    """Rename an owned, active conversation."""
+    conv_id = _parse_uuid(conversation_id)
+    owner_id = _parse_uuid(user_id, error_message="User not found.")
+    cleaned_title = title.strip()
+    if not cleaned_title or len(cleaned_title) > 255:
+        raise ChatError(
+            "Conversation title must be between 1 and 255 characters.",
+            status_code=422,
+        )
+    row = await db.fetchrow(
+        f"""
+        UPDATE conversations
+        SET title = $1
+        WHERE id = $2 AND user_id = $3 AND deleted_at IS NULL
+        RETURNING {_CONVERSATION_COLUMNS}
+        """,
+        cleaned_title,
+        conv_id,
+        owner_id,
+    )
+    if row is None:
+        raise ChatError("Conversation not found.", status_code=404)
+    return Conversation.from_row(row)
+
+
+async def soft_delete_conversations(
+    db: DBConnection,
+    conversation_ids: Sequence[uuid.UUID | str],
+    user_id: uuid.UUID | str,
+) -> list[uuid.UUID]:
+    """Soft-delete multiple owned conversations in a single query."""
+    owner_id = _parse_uuid(user_id, error_message="User not found.")
+    unique_ids: list[uuid.UUID] = []
+    seen: set[uuid.UUID] = set()
+    for raw_id in conversation_ids:
+        parsed = _parse_uuid(raw_id)
+        if parsed not in seen:
+            seen.add(parsed)
+            unique_ids.append(parsed)
+
+    if not unique_ids:
+        return []
+
+    placeholders = ", ".join(f"${i}" for i in range(3, 3 + len(unique_ids)))
+    rows = await db.fetch(
+        f"""
+        UPDATE conversations
+        SET deleted_at = $1
+        WHERE user_id = $2
+          AND deleted_at IS NULL
+          AND id IN ({placeholders})
+        RETURNING id
+        """,
+        datetime.now(timezone.utc),
+        owner_id,
+        *unique_ids,
+    )
+    return [row["id"] for row in rows]

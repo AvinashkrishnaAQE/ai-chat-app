@@ -158,6 +158,64 @@ class TestAPIRoutes(unittest.TestCase):
         self.assertEqual(deleted.status_code, 204)
         self.assertEqual(self.client.get("/api/v1/chats", headers=headers_a).json(), [])
 
+    def test_chat_rename_and_bulk_delete_routes(self):
+        token_a = self._register("rename_a@example.com")
+        token_b = self._register("rename_b@example.com")
+        headers_a = {"Authorization": f"Bearer {token_a}"}
+        headers_b = {"Authorization": f"Bearer {token_b}"}
+
+        c1 = self.client.post("/api/v1/chats", json={}, headers=headers_a).json()["id"]
+        c2 = self.client.post("/api/v1/chats", json={}, headers=headers_a).json()["id"]
+        c3 = self.client.post("/api/v1/chats", json={}, headers=headers_a).json()["id"]
+        other = self.client.post("/api/v1/chats", json={}, headers=headers_b).json()["id"]
+
+        # Rename succeeds for owner and strips whitespace
+        renamed = self.client.patch(
+            f"/api/v1/chats/{c1}",
+            json={"title": "  Architecture Notes  "},
+            headers=headers_a,
+        )
+        self.assertEqual(renamed.status_code, 200)
+        self.assertEqual(renamed.json()["title"], "Architecture Notes")
+
+        # Blank title rejected with 422; cross-user rename rejected with 404
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/chats/{c1}", json={"title": "   "}, headers=headers_a
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v1/chats/{c1}", json={"title": "Stolen"}, headers=headers_b
+            ).status_code,
+            404,
+        )
+
+        # Empty bulk delete rejected with 422
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/chats/bulk-delete", json={"ids": []}, headers=headers_a
+            ).status_code,
+            422,
+        )
+
+        # Bulk delete removes only User A's targeted chats
+        bulk_resp = self.client.post(
+            "/api/v1/chats/bulk-delete",
+            json={"ids": [c1, c2, other]},
+            headers=headers_a,
+        )
+        self.assertEqual(bulk_resp.status_code, 200)
+        bulk_body = bulk_resp.json()
+        self.assertEqual(bulk_body["deleted_count"], 2)
+        self.assertEqual(set(bulk_body["deleted_ids"]), {c1, c2})
+
+        listing_a = self.client.get("/api/v1/chats", headers=headers_a).json()
+        self.assertEqual([c["id"] for c in listing_a], [c3])
+        listing_b = self.client.get("/api/v1/chats", headers=headers_b).json()
+        self.assertEqual([c["id"] for c in listing_b], [other])
+
     def test_send_message_sse_stream_and_error_handling(self):
         token = self._register("stream@example.com")
         headers = {"Authorization": f"Bearer {token}"}

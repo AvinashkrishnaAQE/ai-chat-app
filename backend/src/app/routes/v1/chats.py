@@ -6,9 +6,12 @@ from app.dependencies import get_current_user
 from app.logger import get_logger
 from app.models.user import User
 from app.schemas.chat import (
+    ConversationBulkDelete,
+    ConversationBulkDeleteResult,
     ConversationCreate,
     ConversationDetail,
     ConversationListItem,
+    ConversationUpdate,
     MessageCreate,
     ModelInfo,
 )
@@ -54,6 +57,24 @@ async def create_chat(
     )
     logger.info("Chat created", conversation_id=str(conversation.id), model=model)
     return conversation
+
+
+@router.post("/bulk-delete", response_model=ConversationBulkDeleteResult)
+async def bulk_delete_chats(
+    payload: ConversationBulkDelete,
+    current_user: User = Depends(get_current_user),
+    db: DBConnection = Depends(get_db),
+):
+    try:
+        deleted_ids = await chat_service.soft_delete_conversations(
+            db, payload.ids, current_user.id
+        )
+    except chat_service.ChatError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+    logger.info("Chats bulk deleted", deleted_count=len(deleted_ids))
+    return ConversationBulkDeleteResult(
+        deleted_ids=deleted_ids, deleted_count=len(deleted_ids)
+    )
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
@@ -181,6 +202,23 @@ async def send_message(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.patch("/{conversation_id}", response_model=ConversationListItem)
+async def rename_chat(
+    conversation_id: str,
+    payload: ConversationUpdate,
+    current_user: User = Depends(get_current_user),
+    db: DBConnection = Depends(get_db),
+):
+    try:
+        conversation = await chat_service.rename_conversation(
+            db, conversation_id, current_user.id, payload.title
+        )
+    except chat_service.ChatError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+    logger.info("Chat renamed", conversation_id=conversation_id)
+    return conversation
 
 
 @router.delete("/{conversation_id}", status_code=204)
