@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import { ArrowRight, Loader2, Paperclip, Sparkles } from "lucide-react";
+import { ArrowUp, Loader2, Plus } from "lucide-react";
 import { cn } from "cn";
 import { useChatStore } from "@/store/useChatStore";
 import ModelPicker from "./ModelPicker";
@@ -105,21 +105,23 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
 
   if (isLanding) {
     return (
-      <div className="mx-auto w-full max-w-[700px]">
+      <div className="mx-auto w-full max-w-[720px]">
         {fileInput}
         <div
           className={cn(
-            "relative flex items-end gap-2 rounded-[28px] border border-border/90 bg-card/85 px-3 py-2 backdrop-blur-xl transition-all sm:gap-2.5 sm:px-3.5 sm:py-2.5",
-            "shadow-[0_20px_50px_-20px_rgba(0,0,0,0.22),0_0_0_1px_rgb(255_122_47/0.08)] dark:bg-[#1a1815]/88 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.82),0_0_36px_-18px_rgb(255_122_47/0.22)]",
-            "focus-within:border-primary/60 focus-within:shadow-[0_24px_56px_-18px_rgb(255_122_47/0.24)]"
+            "relative flex items-end gap-2 rounded-[28px] border border-border/80 bg-elevated px-2.5 py-1.5 transition-colors sm:px-3 sm:py-1.5",
+            "focus-within:border-ring"
           )}
         >
-          <span
-            aria-hidden
-            className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/14 text-primary shadow-[0_0_18px_-4px_rgb(255_122_47/0.5)] sm:mb-0.5 sm:size-10"
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach text or code file"
+            title="Attach text or code file"
+            className="mb-0.5 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <Sparkles className="size-4.5" strokeWidth={1.9} />
-          </span>
+            <Plus className="size-4.5" strokeWidth={1.9} aria-hidden />
+          </button>
 
           <textarea
             ref={textareaRef}
@@ -129,39 +131,27 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
             onKeyDown={handleKeyDown}
             placeholder={resolvedPlaceholder}
             aria-label="Message prompt"
-            className="chat-scroll min-h-[42px] w-full flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground placeholder:text-muted-foreground/75 focus:outline-none sm:min-h-[44px] sm:py-2.5 sm:text-[15.5px]"
+            className="chat-scroll min-h-[38px] w-full flex-1 resize-none bg-transparent py-2 text-[15px] leading-snug text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
 
-          <div className="mb-0.5 flex shrink-0 items-center gap-1 sm:gap-1.5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach text or code file"
-              title="Attach text or code file"
-              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <Paperclip className="size-4.5" strokeWidth={1.85} aria-hidden />
-            </button>
-
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!canSend}
-              aria-label={isBusy ? "Generating response" : "Send message"}
-              className={cn(
-                "inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                canSend
-                  ? "cursor-pointer bg-primary text-primary-foreground shadow-[0_8px_22px_-6px_rgb(255_122_47/0.75)] hover:opacity-95 active:scale-95"
-                  : "cursor-not-allowed bg-primary/25 text-primary/70 dark:bg-primary/20 dark:text-primary/80"
-              )}
-            >
-              {isBusy ? (
-                <Loader2 className="size-4.5 animate-spin" aria-hidden />
-              ) : (
-                <ArrowRight className="size-4.5" strokeWidth={2.2} aria-hidden />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!canSend}
+            aria-label={isBusy ? "Generating response" : "Send message"}
+            className={cn(
+              "mb-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              canSend
+                ? "cursor-pointer bg-[#2f6feb] text-white hover:bg-[#3b7bf5] active:scale-95"
+                : "cursor-not-allowed bg-[#2f6feb]/70 text-white/80"
+            )}
+          >
+            {isBusy ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <ArrowUp className="size-4" strokeWidth={2.2} aria-hidden />
+            )}
+          </button>
         </div>
 
         {attachNotice ? (
@@ -176,7 +166,7 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
   return (
     <div className="mx-auto w-full max-w-3xl">
       {fileInput}
-      <div className="overflow-hidden rounded-2xl border border-border bg-elevated/95 shadow-xs backdrop-blur-md transition-colors focus-within:border-primary/65">
+      <div className="overflow-hidden rounded-[26px] border border-border bg-elevated transition-colors focus-within:border-ring">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -185,20 +175,20 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
           onKeyDown={handleKeyDown}
           placeholder={resolvedPlaceholder}
           aria-label="Message prompt"
-          className="chat-scroll block w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-[16px] text-foreground placeholder:text-muted-foreground/75 focus:outline-none sm:px-4 sm:text-[14.5px]"
+          className="chat-scroll block w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
-          <div className="flex items-center gap-1.5">
-            <ModelPicker />
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach text or code file"
               title="Attach text or code file"
-              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-8"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <Paperclip className="size-4" strokeWidth={1.8} aria-hidden />
+              <Plus className="size-4" strokeWidth={1.9} aria-hidden />
             </button>
+            <ModelPicker />
           </div>
 
           <button
@@ -207,16 +197,16 @@ export default function Composer({ variant = "docked", placeholder }: Props) {
             disabled={!canSend}
             aria-label={isBusy ? "Generating response" : "Send message"}
             className={cn(
-              "inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9",
+              "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-8",
               canSend
-                ? "cursor-pointer bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgb(255_122_47/0.65)] hover:opacity-90"
-                : "cursor-not-allowed bg-muted text-muted-foreground/60"
+                ? "cursor-pointer bg-[#2f6feb] text-white hover:bg-[#3b7bf5]"
+                : "cursor-not-allowed bg-accent text-muted-foreground/60"
             )}
           >
             {isBusy ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <ArrowRight className="size-4" strokeWidth={2.2} aria-hidden />
+              <ArrowUp className="size-4" strokeWidth={2.2} aria-hidden />
             )}
           </button>
         </div>

@@ -9,7 +9,6 @@ import {
   ListChecks,
   Loader2,
   LogOut,
-  MessageSquare,
   Moon,
   Pencil,
   Pin,
@@ -25,7 +24,7 @@ import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useThemeStore } from "@/store/useThemeStore";
 import { logoutRequest } from "@/lib/api/auth";
-import { SyntraMark, useIsMounted } from "@/components/ui/syntra-primitives";
+import { useIsMounted } from "@/components/ui/syntra-primitives";
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -109,6 +108,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -153,7 +153,8 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        setSearchOpen(true);
+        window.requestAnimationFrame(() => searchInputRef.current?.focus());
       } else if (e.key === "Escape") {
         setProfileMenuOpen(false);
         if (pendingDelete && !deletingPending) {
@@ -170,12 +171,17 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
           setSelectedIds(new Set());
           return;
         }
+        if (searchOpen || searchQuery) {
+          setSearchQuery("");
+          setSearchOpen(false);
+          return;
+        }
         if (mobileOpen) onCloseMobile?.();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileOpen, onCloseMobile, editingId, pendingDelete, deletingPending, selectionMode]);
+  }, [mobileOpen, onCloseMobile, editingId, pendingDelete, deletingPending, selectionMode, searchOpen, searchQuery]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -482,19 +488,10 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         >
           {c.is_pinned ? (
             <Pin
-              className="size-3.5 shrink-0 fill-current text-primary"
+              className="size-3.5 shrink-0 fill-current text-foreground/80"
               aria-hidden
             />
-          ) : (
-            <MessageSquare
-              className={cn(
-                "size-3.5 shrink-0 transition-colors",
-                active ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"
-              )}
-              strokeWidth={1.75}
-              aria-hidden
-            />
-          )}
+          ) : null}
           <div className="min-w-0 flex-1">
             <span className="block truncate text-[13.5px] md:text-[13px]">{c.title}</span>
             {timeLabel ? (
@@ -558,35 +555,76 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
   const isNewChatActive = !activeConversationId;
 
   const sidebarBody = (
-    <aside className="flex h-dvh w-[min(85vw,272px)] shrink-0 flex-col border-r border-border/80 bg-card pt-[env(safe-area-inset-top)] text-foreground md:w-[256px]">
+    <aside className="flex h-dvh w-[min(85vw,272px)] shrink-0 flex-col border-r border-border/70 bg-(--sidebar) pt-[env(safe-area-inset-top)] text-foreground md:w-[256px]">
       {/* Brand header */}
-      <div className="flex items-center justify-between px-4 pt-4 pb-3">
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
         <Link
           href="/chat"
           onClick={() => {
             clearActiveConversation();
             onCloseMobile?.();
           }}
-          className="group flex min-h-10 items-center gap-2.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-0"
+          className="flex min-h-9 items-center px-1.5 text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <SyntraMark className="size-7 transition-transform duration-500 ease-out group-hover:rotate-45" />
-          <span className="text-[19px] font-semibold tracking-[-0.03em]">MaDMinD</span>
+          <span className="text-[16px] font-semibold tracking-[-0.02em]">MaDMinD</span>
         </Link>
 
-        {onCloseMobile ? (
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={onCloseMobile}
-            aria-label="Close sidebar"
-            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
+            onClick={() => {
+              const next = !searchOpen;
+              setSearchOpen(next);
+              if (next) {
+                window.requestAnimationFrame(() => searchInputRef.current?.focus());
+              } else {
+                setSearchQuery("");
+              }
+            }}
+            aria-label="Search chats"
+            title="Search chats (Ctrl+K)"
+            className={cn(
+              "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              searchOpen || searchQuery
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
           >
-            <X className="size-4.5" aria-hidden />
+            <Search className="size-4" aria-hidden />
           </button>
-        ) : null}
+
+          {conversations.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => (selectionMode ? exitSelectionMode() : enterSelectionMode())}
+              aria-label={selectionMode ? "Exit selection mode" : "Select multiple chats"}
+              title={selectionMode ? "Done selecting" : "Select chats"}
+              className={cn(
+                "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                selectionMode
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <ListChecks className="size-4" aria-hidden />
+            </button>
+          ) : null}
+
+          {onCloseMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close sidebar"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      {/* Primary New Chat + Search */}
-      <div className="space-y-2 px-3 pb-3">
+      {/* Primary New Chat + optional Search / Selection controls */}
+      <div className="space-y-1.5 px-2 pb-2">
         <Link
           href="/chat"
           onClick={() => {
@@ -594,87 +632,80 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onCloseMobile?.();
           }}
           className={cn(
-            "flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-[13.5px] font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-10",
+            "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9",
             isNewChatActive
-              ? "border-primary/30 bg-primary/12 text-foreground shadow-[inset_0_1px_0_rgb(255_122_47/0.14)]"
-              : "border-border/80 bg-elevated/80 text-foreground hover:border-primary/40 hover:bg-muted"
+              ? "bg-muted text-foreground"
+              : "text-foreground/90 hover:bg-muted/70 hover:text-foreground"
           )}
         >
-          <SquarePen className="size-4 shrink-0 text-primary" strokeWidth={1.9} aria-hidden />
-          <span>New Chat</span>
+          <SquarePen className="size-4 shrink-0" strokeWidth={1.85} aria-hidden />
+          <span>New chat</span>
         </Link>
 
-        <div className="flex min-h-10 items-center gap-2 rounded-xl border border-border/60 bg-muted/45 px-2.5 py-1.5 transition-colors focus-within:border-primary/50 focus-within:bg-elevated md:min-h-9">
-          <Search className="size-4 shrink-0 text-muted-foreground md:size-3.5" aria-hidden />
-          <input
-            ref={searchInputRef}
-            type="search"
-            placeholder="Search chats..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search chats"
-            className="w-full min-w-0 bg-transparent text-[16px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none md:text-xs"
-          />
-          <kbd className="hidden shrink-0 rounded border border-border/80 bg-card/80 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground md:inline-block">
-            Ctrl+K
-          </kbd>
-        </div>
+        {searchOpen || searchQuery ? (
+          <div className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-elevated px-2.5 py-1">
+            <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <input
+              ref={searchInputRef}
+              type="search"
+              placeholder="Search chats..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search chats"
+              className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSearchOpen(false);
+              }}
+              aria-label="Close search"
+              className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        ) : null}
 
-        {conversations.length > 0 ? (
-          selectionMode ? (
-            <div className="space-y-2 rounded-xl border border-border/80 bg-elevated/90 p-2">
-              <div className="flex items-center justify-between gap-1.5">
-                <button
-                  type="button"
-                  onClick={toggleSelectAllFiltered}
-                  disabled={filteredConversations.length === 0 || deletingPending}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {allFilteredSelected ? "Deselect all" : "Select all"}
-                </button>
-                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                  {activeSelectedIds.size} selected
-                </span>
-                <button
-                  type="button"
-                  onClick={exitSelectionMode}
-                  disabled={deletingPending}
-                  className="inline-flex cursor-pointer items-center rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-                >
-                  Done
-                </button>
-              </div>
-
-              {activeSelectedIds.size > 0 ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPendingDelete({ type: "bulk", ids: Array.from(activeSelectedIds) })
-                  }
-                  disabled={deletingPending}
-                  className="flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                  <span>Delete selected ({activeSelectedIds.size})</span>
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-medium text-muted-foreground/85">
-                Conversations
+        {conversations.length > 0 && selectionMode ? (
+          <div className="space-y-2 rounded-xl border border-border bg-elevated p-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <button
+                type="button"
+                onClick={toggleSelectAllFiltered}
+                disabled={filteredConversations.length === 0 || deletingPending}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {allFilteredSelected ? "Deselect all" : "Select all"}
+              </button>
+              <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                {activeSelectedIds.size} selected
               </span>
               <button
                 type="button"
-                onClick={enterSelectionMode}
-                aria-label="Select multiple chats to delete"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={exitSelectionMode}
+                disabled={deletingPending}
+                className="inline-flex cursor-pointer items-center rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
               >
-                <ListChecks className="size-3.5" aria-hidden />
-                <span>Select</span>
+                Done
               </button>
             </div>
-          )
+
+            {activeSelectedIds.size > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setPendingDelete({ type: "bulk", ids: Array.from(activeSelectedIds) })
+                }
+                disabled={deletingPending}
+                className="flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+              >
+                <Trash2 className="size-3.5" aria-hidden />
+                <span>Delete selected ({activeSelectedIds.size})</span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {actionError ? (
@@ -698,7 +729,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       {/* Pinned + Chronologically Grouped Conversation History */}
       <nav
         aria-label="Conversations"
-        className="chat-scroll flex-1 space-y-4 overflow-y-auto px-2.5 pt-1 pb-3"
+        className="chat-scroll flex-1 space-y-4 overflow-y-auto px-2 pt-1 pb-3"
       >
         {pinnedConversations.length === 0 && groupedHistory.length === 0 ? (
           <p className="px-2.5 py-3 text-xs text-muted-foreground">
@@ -708,9 +739,8 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
           <>
             {pinnedConversations.length > 0 ? (
               <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 px-2.5 pb-1 text-[11px] font-medium text-primary/90">
-                  <Pin className="size-3 fill-current" aria-hidden />
-                  <span>Pinned</span>
+                <div className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
+                  Pinned
                 </div>
                 {pinnedConversations.map(renderConversationRow)}
               </div>
@@ -718,7 +748,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
 
             {groupedHistory.map((group) => (
               <div key={group.label} className="space-y-0.5">
-                <div className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground/85">
+                <div className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
                   {group.label}
                 </div>
                 {group.items.map(renderConversationRow)}
@@ -728,44 +758,14 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
         )}
       </nav>
 
-      {/* Bottom Utility Actions & User Profile Card */}
-      <div className="border-t border-border/80 px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mb-2 space-y-0.5">
-          <button
-            type="button"
-            onClick={toggleMode}
-            className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9"
-          >
-            <span className="flex items-center gap-2.5">
-              {mode === "dark" ? (
-                <Sun className="size-4 text-primary" strokeWidth={1.8} aria-hidden />
-              ) : (
-                <Moon className="size-4" strokeWidth={1.8} aria-hidden />
-              )}
-              <span>Appearance</span>
-            </span>
-            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-              {mode === "dark" ? "Dark" : "Light"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-9"
-          >
-            <LogOut className="size-4" strokeWidth={1.8} aria-hidden />
-            <span>Log out</span>
-          </button>
-        </div>
-
-        {/* User Profile Card */}
+      {/* Bottom User Profile Bar */}
+      <div className="border-t border-border/70 px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div ref={profileRef} className="relative">
           {profileMenuOpen ? (
             <div
               role="menu"
               aria-label="Account menu"
-              className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-border bg-card/95 p-1.5 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+              className="absolute right-0 bottom-full left-0 z-30 mb-2 rounded-2xl border border-border bg-card p-1.5 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.5)]"
             >
               <div className="border-b border-border/70 px-2.5 py-2">
                 <p className="truncate text-xs font-medium text-foreground">{displayName}</p>
@@ -781,7 +781,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
                 className="mt-1 flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
               >
                 {mode === "dark" ? (
-                  <Sun className="size-3.5 text-primary" aria-hidden />
+                  <Sun className="size-3.5" aria-hidden />
                 ) : (
                   <Moon className="size-3.5" aria-hidden />
                 )}
@@ -804,14 +804,14 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
             onClick={() => setProfileMenuOpen((v) => !v)}
             aria-expanded={profileMenuOpen}
             aria-haspopup="menu"
-            className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border/80 bg-elevated/65 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-[0_4px_12px_-4px_rgb(255_122_47/0.6)]">
+              <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full border border-border bg-elevated text-xs font-semibold text-foreground">
                 {initial}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[12.5px] font-medium text-foreground">{displayName}</p>
+                <p className="truncate text-[13px] font-medium text-foreground">{displayName}</p>
                 <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
               </div>
             </div>

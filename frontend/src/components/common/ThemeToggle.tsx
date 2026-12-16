@@ -19,7 +19,7 @@ export default function ThemeToggle() {
       className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:size-8"
     >
       {mode === "dark" ? (
-        <Sun className="size-4 text-primary" strokeWidth={1.8} aria-hidden />
+        <Sun className="size-4" strokeWidth={1.8} aria-hidden />
       ) : (
         <Moon className="size-4" strokeWidth={1.8} aria-hidden />
       )}

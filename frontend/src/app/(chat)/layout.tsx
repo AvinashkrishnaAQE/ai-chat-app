@@ -18,7 +18,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       <SidebarDrawerContext.Provider value={{ open: () => setMobileOpen(true) }}>
         <div
           data-theme={mode}
-          className="flex h-dvh w-full overflow-hidden bg-background font-sans text-foreground"
+          className="chat-surface flex h-dvh w-full overflow-hidden bg-background font-sans text-foreground"
         >
           <Sidebar
             mobileOpen={mobileOpen}

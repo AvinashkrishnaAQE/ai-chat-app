@@ -65,17 +65,16 @@ export default function ModelPicker({
         aria-expanded={canChoose ? open : undefined}
         aria-label={`Selected model: ${currentLabel}`}
         className={cn(
-          "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8",
+          "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-foreground/90 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8",
           canChoose
-            ? "cursor-pointer hover:border-primary/45 hover:bg-elevated hover:text-foreground"
+            ? "cursor-pointer hover:bg-muted hover:text-foreground"
             : "cursor-default select-none"
         )}
       >
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
-        <span className="max-w-[140px] truncate sm:max-w-[180px]">{currentLabel}</span>
+        <span className="whitespace-nowrap">{currentLabel}</span>
         {canChoose ? (
           <ChevronDown
-            className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-180")}
+            className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")}
             aria-hidden
           />
         ) : null}

@@ -59,6 +59,54 @@
   --destructive: #ef4444;
 }
 
+.chat-surface {
+  --background: #ffffff;
+  --sidebar: #f9f9f9;
+  --foreground: #0d0d0d;
+  --card: #ffffff;
+  --card-foreground: #0d0d0d;
+  --elevated: #f4f4f4;
+  --muted: #ececec;
+  --muted-foreground: #6b6b6b;
+  --accent: #e5e5e5;
+  --accent-foreground: #0d0d0d;
+  --primary: #0d0d0d;
+  --primary-foreground: #ffffff;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: #a3a3a3;
+  caret-color: var(--foreground);
+}
+
+.chat-surface[data-theme="dark"] {
+  --background: #000000;
+  --sidebar: #000000;
+  --foreground: #ececec;
+  --card: #171717;
+  --card-foreground: #ececec;
+  --elevated: #212121;
+  --muted: #181818;
+  --muted-foreground: #9b9b9b;
+  --accent: #2a2a2a;
+  --accent-foreground: #ececec;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --border: #1f1f1f;
+  --input: #2c2c2c;
+  --ring: #525252;
+  caret-color: var(--foreground);
+}
+
+.chat-surface ::selection {
+  background-color: rgb(0 0 0 / 0.12);
+  color: inherit;
+}
+
+.chat-surface[data-theme="dark"] ::selection {
+  background-color: rgb(255 255 255 / 0.18);
+  color: inherit;
+}
+
 @layer base {
   html {
     height: 100%;
